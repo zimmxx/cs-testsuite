@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import { numeric } from "./analysis";
-import { applyWaferTemplate } from "./waferTemplates";
+import { createWaferTemplateApplicator } from "./waferTemplates";
 
 const COLUMN_ALIASES = {
   chip_id: ["chip", "chip_id", "chip no", "chip number", "die", "die_id"],
@@ -411,6 +411,7 @@ export function applyInsertionTraceMetadata(row, sourceMeta = {}) {
 
 export function buildNormalizedRows(rows, mapping, sourceMeta) {
   const templateChoice = sourceMeta?.waferTemplateLayout?.length ? sourceMeta.waferTemplateLayout : sourceMeta?.waferTemplateId;
+  const applyWaferTemplate = createWaferTemplateApplicator(templateChoice);
   return rows.map((row, index) => {
     if (row.__normalized) {
       const normalized = applyWaferTemplate({
@@ -428,7 +429,7 @@ export function buildNormalizedRows(rows, mapping, sourceMeta) {
         die_x: numeric(row.die_x),
         die_y: numeric(row.die_y),
         row_index: row.row_index ?? index + 1
-      }, templateChoice);
+      });
       return applyInsertionTraceMetadata(normalized, sourceMeta);
     }
 
@@ -459,7 +460,7 @@ export function buildNormalizedRows(rows, mapping, sourceMeta) {
       current_ma: mapping.current_ma ? numeric(row[mapping.current_ma]) : null,
       voltage_v: mapping.voltage_v ? numeric(row[mapping.voltage_v]) : null,
       row_index: index + 1
-    }, templateChoice);
+    });
 
     if (normalized.heater_power_mw === null && normalized.current_ma !== null && normalized.voltage_v !== null) {
       normalized.heater_power_mw = normalized.current_ma * normalized.voltage_v;

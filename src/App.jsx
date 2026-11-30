@@ -12,6 +12,7 @@ import {
   computeHeaterEfficiency,
   computeInsertionLoss,
   computePropagationLoss,
+  createPropagationAnalyzer,
   getMetricRange,
   metricLabel,
   summarizeDataset
@@ -40,6 +41,10 @@ import {
   LEGACY_WAVEGUIDE_CONFIG_FILE_NAME,
   normalizeDatasetAnalyticsSummary,
   publishDatasetPackageToGithub,
+  readGithubMeasurementCatalogue,
+  GITHUB_LIBRARY_MANIFEST_PATH,
+  GITHUB_LIBRARY_MANIFEST_V2_PATH,
+  GITHUB_LIBRARY_ANALYTICS_PATH,
   ROUTE_CONFIG_FILE_NAME,
   routeConfigToWaveguideConfig,
   updatePublishedDatasetMetadataOnGithub
@@ -213,11 +218,8 @@ function resolveThemePreference(preference, prefersDark = false) {
 }
 
 const REPO_DOC_BASE = "https://github.com/zimmxx/cs-testsuite/blob/main/";
-const GITHUB_LIBRARY_MANIFEST_PATH = "public/sample-data/wst/library-index.json";
 const GITHUB_LIBRARY_MANIFEST_MIRROR_PATH = null;
-const GITHUB_LIBRARY_MANIFEST_V2_PATH = "public/sample-data/wst/library-index-v2.json";
 const GITHUB_LIBRARY_MANIFEST_V2_MIRROR_PATH = null;
-const GITHUB_LIBRARY_ANALYTICS_PATH = "public/sample-data/wst/library-analytics.json";
 const GITHUB_LIBRARY_ANALYTICS_MIRROR_PATH = null;
 const DEFAULT_GITHUB_CONFIG = { owner: "zimmxx", repo: "cs-testsuite", branch: "main", token: "" };
 const DOC_LINKS = [
@@ -779,10 +781,16 @@ function buildWaveguideSettingsPatch(values = {}) {
   };
 }
 
-async function fetchDatasetAsset(definition, fileName) {
-  if (!definition.mpwRemote) return fetch(bundledAssetUrl(`${definition.folder}/${fileName}`), { cache: 'no-store' });
+async function fetchDatasetAsset(definition, fileName, githubConfig) {
+  if (!definition.mpwRemote) {
+    const bundled = await fetch(bundledAssetUrl(`${definition.folder}/${fileName}`), { cache: 'no-store' }).catch((error) => {
+      if (!githubConfig) throw error;
+      return null;
+    });
+    if ((bundled?.ok && !bundled.headers.get("content-type")?.includes("text/html")) || !githubConfig) return bundled;
+  }
   if (!String(definition.folder).startsWith('sample-data/wst/') || `${definition.folder}/${fileName}`.split('/').includes('..')) throw new Error('Invalid dataset asset path.');
-  const config = definition.mpwRemote;
+  const config = definition.mpwRemote || githubConfig;
   const path = `public/${definition.folder}/${fileName}`.split('/').map(encodeURIComponent).join('/');
   if (!config.token) return fetch(`https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${config.branch.split('/').map(encodeURIComponent).join('/')}/${path}`, { cache: 'no-store' });
   return fetch(`https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${path}?ref=${encodeURIComponent(config.branch)}`, {
@@ -790,7 +798,7 @@ async function fetchDatasetAsset(definition, fileName) {
   });
 }
 
-async function fetchBundledRouteConfig(definition = {}) {
+async function fetchBundledRouteConfig(definition = {}, githubConfig) {
   const embeddedConfig = definition.routeConfig || definition.waveguideConfig;
   if (embeddedConfig) return embeddedConfig;
   if (!definition.configFile) return null;
@@ -804,7 +812,7 @@ async function fetchBundledRouteConfig(definition = {}) {
 
   for (const fileName of candidateNames) {
     try {
-      const response = await fetchDatasetAsset(definition, fileName);
+      const response = await fetchDatasetAsset(definition, fileName, githubConfig);
       if (response.ok) return await response.json();
     } catch {
       // Continue to the next supported configuration filename.
@@ -1208,7 +1216,7 @@ function quickDatasetProject(dataset = {}) {
   return /undefined/i.test(project) ? "" : project;
 }
 
-function QuickDatasetPicker({ selection, remoteDatasets, localDatasets, disabled, placeholder, onSelect }) {
+function QuickDatasetPicker({ selection, remoteDatasets, localDatasets, disabled, placeholder, onSelect, onRefresh }) {
   const [isOpen, setIsOpen] = useState(false);
   const [filters, setFilters] = useState({});
   const [longNames, setLongNames] = useState(false);
@@ -1283,7 +1291,10 @@ function QuickDatasetPicker({ selection, remoteDatasets, localDatasets, disabled
             const options = [...new Set(catalogue.filter((d) => matches(d, keys)).map((d) => datasetFields(d)[key]))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
             return <label className="mapping-field" key={key}><span>{label}</span><select value={filters[key] || ""} onChange={(event) => changeFilter(key, event.target.value)}><option value="">All available</option>{options.map((value) => <option key={value}>{value}</option>)}</select></label>;
           })}</div>
-          <label className="dataset-name-toggle"><input type="checkbox" checked={longNames} onChange={(event) => setLongNames(event.target.checked)} /> Show full dataset names</label>
+          <div className="dataset-name-toggle">
+            <label><input type="checkbox" checked={longNames} onChange={(event) => setLongNames(event.target.checked)} /> Show full dataset names</label>
+            <button type="button" className="ghost-action" onClick={onRefresh}>Refresh GitHub list</button>
+          </div>
           {!catalogue.some((d) => matches(d)) ? <p>No datasets match these filters.</p> : null}
           {renderGroup("GitHub Measurement Data Library", "github", remoteDatasets)}
           {renderGroup("Local Dataset Snapshots", "local", localDatasets)}
@@ -2469,22 +2480,24 @@ export default function App() {
     () => buildNormalizedRows(currentRows, currentMap, normalizationSourceMeta),
     [currentRows, currentMap, normalizationSourceMeta]
   );
-  const propagationMetrics = useMemo(
-    () => computePropagationLoss(normalizedRows, {
+  const analyzePropagation = useMemo(
+    () => createPropagationAnalyzer(normalizedRows, {
       targetWavelengthNm: sourceMeta.propagationTargetWavelengthNm,
       windowNm: sourceMeta.propagationWindowNm,
       spectralStepNm: sourceMeta.propagationSpectralStepNm,
-      mseThreshold: sourceMeta.propagationMseThreshold,
-      excludedWaveguideIdsByChip: sourceMeta.excludedWaveguideIdsByChip
+      mseThreshold: sourceMeta.propagationMseThreshold
     }),
     [
       normalizedRows,
       sourceMeta.propagationTargetWavelengthNm,
       sourceMeta.propagationWindowNm,
       sourceMeta.propagationSpectralStepNm,
-      sourceMeta.propagationMseThreshold,
-      sourceMeta.excludedWaveguideIdsByChip
+      sourceMeta.propagationMseThreshold
     ]
+  );
+  const propagationMetrics = useMemo(
+    () => analyzePropagation(sourceMeta.excludedWaveguideIdsByChip),
+    [analyzePropagation, sourceMeta.excludedWaveguideIdsByChip]
   );
   const insertionMetrics = useMemo(() => computeInsertionLoss(normalizedRows, { targetWavelengthNm: sourceMeta.propagationTargetWavelengthNm }), [normalizedRows, sourceMeta.propagationTargetWavelengthNm]);
   const heaterMetrics = useMemo(() => computeHeaterEfficiency(normalizedRows), [normalizedRows]);
@@ -3499,16 +3512,16 @@ export default function App() {
     const metadataPromise = definition.metadata
       ? Promise.resolve(definition.metadata)
       : definition.metadataFile
-        ? fetchDatasetAsset(definition, 'metadata.json')
+        ? fetchDatasetAsset(definition, 'metadata.json', githubConfig)
             .then((response) => (response.ok ? response.json() : null))
             .catch(() => null)
         : Promise.resolve(null);
-    const configPromise = fetchBundledRouteConfig(definition);
+    const configPromise = fetchBundledRouteConfig(definition, githubConfig);
     const metadata = await metadataPromise;
     const rowSets = await readItemsInBatches(
       fileNames,
       async (fileName) => {
-        const response = await fetchDatasetAsset(definition, fileName);
+        const response = await fetchDatasetAsset(definition, fileName, githubConfig);
         if (!response.ok) {
           throw new Error(`Unable to fetch ${fileName}`);
         }
@@ -4155,22 +4168,15 @@ export default function App() {
   async function refreshRemoteLibrary(silent = false) {
     setRemoteLibraryStatus("Refreshing GitHub measurement library...");
     try {
-      let catalog = [];
-      let schemaVersion = 1;
-      let analyticsIndex = [];
-      const v2Response = await fetch(bundledAssetUrl("sample-data/wst/library-index-v2.json"), { cache: "no-store" });
-      if (v2Response.ok) {
-        catalog = await v2Response.json();
-        schemaVersion = 2;
-      } else {
-        const response = await fetch(bundledAssetUrl("sample-data/wst/library-index.json"), { cache: "no-store" });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        catalog = await response.json();
-      }
-      const analyticsResponse = await fetch(bundledAssetUrl("sample-data/wst/library-analytics.json"), { cache: "no-store" });
-      if (analyticsResponse.ok) {
-        analyticsIndex = await analyticsResponse.json();
-      }
+      const { catalog, schemaVersion, analyticsIndex, bundledFallback } = await readGithubMeasurementCatalogue(githubConfig).catch(async () => {
+        const v2 = await fetch(bundledAssetUrl("sample-data/wst/library-index-v2.json"), { cache: "no-store" });
+        const manifest = v2.ok ? v2 : await fetch(bundledAssetUrl("sample-data/wst/library-index.json"), { cache: "no-store" });
+        if (!manifest.ok) throw new Error(`HTTP ${manifest.status}`);
+        const bundledAnalytics = await fetch(bundledAssetUrl("sample-data/wst/library-analytics.json"), { cache: "no-store" })
+          .then((response) => response.ok ? response.json() : [])
+          .catch(() => []);
+        return { catalog: await manifest.json(), schemaVersion: v2.ok ? 2 : 1, analyticsIndex: bundledAnalytics, bundledFallback: true };
+      });
       const analyticsById = new Map(
         (Array.isArray(analyticsIndex) ? analyticsIndex : []).map((entry) => [
           entry.id || entry.datasetId || entry.label,
@@ -4190,13 +4196,15 @@ export default function App() {
           })
         : [];
       const normalized = mergedCatalog.map(normalizeLibraryDataset);
-      setRemoteLibraryDatasets(normalized.length ? normalized : BUNDLED_LIBRARY_DATASETS.map(normalizeLibraryDataset));
-      setRemoteLibraryStatus(`GitHub measurement library refreshed. ${normalized.length} dataset folder(s) are currently published${schemaVersion >= 2 ? " with v2 metadata" : ""}${analyticsById.size ? ` and ${analyticsById.size} saved analytics records` : ""}.`);
-      if (!silent) pushToast("Library refreshed", `${normalized.length} GitHub measurement dataset${normalized.length === 1 ? "" : "s"} ready.`, "success");
+      setRemoteLibraryDatasets(normalized);
+      setRemoteLibraryStatus(bundledFallback ? "GitHub is unavailable. Showing the catalogue bundled with this app." : `GitHub measurement library refreshed. ${normalized.length} dataset folder(s) are currently published${schemaVersion >= 2 ? " with v2 metadata" : ""}${analyticsById.size ? ` and ${analyticsById.size} saved analytics records` : ""}.`);
+      if (!silent) {
+        if (bundledFallback) pushToast("Using bundled catalogue", "The latest GitHub catalogue could not be loaded.", "progress");
+        else pushToast("Library refreshed", `${normalized.length} GitHub measurement dataset${normalized.length === 1 ? "" : "s"} ready.`, "success");
+      }
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Unknown error";
-      setRemoteLibraryDatasets(BUNDLED_LIBRARY_DATASETS.map(normalizeLibraryDataset));
-      setRemoteLibraryStatus(`Could not refresh the GitHub library, so the app is using the bundled fallback set. ${detail}`);
+      setRemoteLibraryStatus(`Could not refresh the GitHub library. Showing the last available catalogue. ${detail}`);
       if (!silent) pushToast("Library refresh failed", detail, "danger");
     }
   }
@@ -4407,6 +4415,7 @@ export default function App() {
                     disabled={isLibraryInitializing || Boolean(loadingBundledId) || !quickDatasetProjectSelection}
                     placeholder={isLibraryInitializing ? "Setting up dataset catalogue..." : loadingBundledId ? "Loading dataset..." : quickDatasetProjectSelection ? "Select an available dataset" : "Select a project first"}
                     onSelect={handleQuickDatasetLoad}
+                    onRefresh={() => refreshRemoteLibrary()}
                   />
                 </div>
               </div>
@@ -4488,6 +4497,10 @@ export default function App() {
                     </>}
                   </div>
                 </div>
+                {activeTab === "propagation" ? <PropagationWaveguideReview chip={propagationLead} onChange={(chipId, ids) => {
+                  setSourceMeta((previous) => ({ ...previous, excludedWaveguideIdsByChip: normalizeWaveguideExclusions({ ...previous.excludedWaveguideIdsByChip, [chipId]: ids }) }));
+                  appendAudit("propagation", "Waveguide fit selection updated", `Chip ${chipId}: ${ids.length ? `excluded ${ids.join(", ")}` : "all waveguides included"}. Original waveguide lengths retained.`);
+                }} /> : null}
                 <div className="analysis-card-body split-layout">
                   {activeMetricKey === "propagation" ? (
                     <InteractivePropagationPlot rows={propagationLead?.samples ?? []} fit={propagationLead?.fit ?? null} chipId={propagationLead?.chipId || selectedChip} />
@@ -4503,10 +4516,6 @@ export default function App() {
                   )}
                   <MetricInspector metricKey={activeMetricKey} item={activeMetricDetail} sourceMeta={sourceMeta} insertionDeviceLabel={insertionProfile.label || "Selected Device"} />
                 </div>
-                {activeTab === "propagation" ? <PropagationWaveguideReview chip={propagationLead} onChange={(chipId, ids) => {
-                  setSourceMeta((previous) => ({ ...previous, excludedWaveguideIdsByChip: normalizeWaveguideExclusions({ ...previous.excludedWaveguideIdsByChip, [chipId]: ids }) }));
-                  appendAudit("propagation", "Waveguide fit selection updated", `Chip ${chipId}: ${ids.length ? `excluded ${ids.join(", ")}` : "all waveguides included"}. Original waveguide lengths retained.`);
-                }} /> : null}
               </article>
 
               <article className="analysis-card analysis-wafer-card overview-wafer-card">
@@ -4569,7 +4578,7 @@ export default function App() {
                   <div className="analysis-card-head">
                     <div>
                       <h2>Transmission Spectrum</h2>
-                      <p>All original waveguide traces are shown, including those excluded from the fit. Review the inclusion controls above for the selected chip.</p>
+                      <p>All measured traces are shown. Traces excluded from the selected chip’s fit are dashed.</p>
                     </div>
                   </div>
                   <InteractiveTransmissionSpectrumPlot series={propagationLead?.transmissionSeries ?? []} targetWavelengthNm={sourceMeta.propagationTargetWavelengthNm} chipId={propagationLead?.chipId || selectedChip} />

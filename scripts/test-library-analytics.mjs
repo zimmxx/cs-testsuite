@@ -5,11 +5,42 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, server: { middlewareMode: true }, appType: 'custom' });
 after(() => server.close());
 const { normalizeDatasetAnalyticsReview, normalizeDatasetAnalyticsSummary } = await server.ssrLoadModule('/src/lib/githubLibrary.js');
-const { computePropagationLoss } = await server.ssrLoadModule('/src/lib/analysis.js');
+const { computePropagationLoss, createPropagationAnalyzer } = await server.ssrLoadModule('/src/lib/analysis.js');
 const { readNamedTextRows, buildNormalizedRows } = await server.ssrLoadModule('/src/lib/parsers.js');
 const reviewHelpers = await server.ssrLoadModule('/src/lib/datasetReview.js');
 const libraryHelpers = await server.ssrLoadModule('/src/lib/githubLibrary.js');
 const packageHelpers = await server.ssrLoadModule('/src/lib/wstProjectPackage.js');
+
+test('measurement catalogue reads the configured GitHub branch and can fall back to v1', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  let hasV2 = true;
+  const respond = (data) => Response.json({ content: Buffer.from(JSON.stringify(data)).toString('base64') });
+  globalThis.fetch = async (url, options) => {
+    const request = new URL(url);
+    requests.push({ url: request, cache: options.cache });
+    if (request.pathname.endsWith('library-analytics.json')) return new Response(null, { status: 503 });
+    if (request.pathname.endsWith('library-index-v2.json')) {
+      return hasV2 ? respond([{ id: 'new-from-github' }]) : new Response(null, { status: 404 });
+    }
+    return respond([{ id: 'legacy-dataset' }]);
+  };
+
+  try {
+    const config = { owner: 'owner', repo: 'repository', branch: 'measurements/new' };
+    assert.deepEqual(await libraryHelpers.readGithubMeasurementCatalogue(config), {
+      catalog: [{ id: 'new-from-github' }], schemaVersion: 2, analyticsIndex: []
+    });
+    hasV2 = false;
+    assert.deepEqual(await libraryHelpers.readGithubMeasurementCatalogue(config), {
+      catalog: [{ id: 'legacy-dataset' }], schemaVersion: 1, analyticsIndex: []
+    });
+    assert.ok(requests.every(({ url, cache }) => url.pathname.startsWith('/repos/owner/repository/contents/')
+      && url.searchParams.get('ref') === config.branch && cache === 'no-store'));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 function waveguideReviewRows() {
   return ['Chip1', 'Chip2'].flatMap(chip_id => [1, 2, 3, 4].flatMap(index =>
@@ -49,6 +80,20 @@ test('too few included lengths leaves chip available for recovery and contribute
     assert.equal(result.byChip.length, 2);
     assert.ok(!result.waferMetric.some(item => item.chipId === 'Chip1'));
   }
+});
+
+test('interactive waveguide edits reuse other chip fits and retain the selected chip trace points', () => {
+  const rows = waveguideReviewRows();
+  const analyze = createPropagationAnalyzer(rows);
+  const before = analyze();
+  const exclusions = { Chip1: ['WG3'] };
+  const edited = analyze(exclusions);
+
+  assert.deepEqual(edited, computePropagationLoss(rows, { excludedWaveguideIdsByChip: exclusions }));
+  assert.equal(edited.byChip[1], before.byChip[1]);
+  assert.equal(edited.byChip[0].transmissionSeries[2].points, before.byChip[0].transmissionSeries[2].points);
+  assert.equal(edited.validByChip.length, 1);
+  assert.deepEqual(analyze(), before);
 });
 
 test('propagation-only waveguide exclusions preserve original transmission summary metrics', () => {

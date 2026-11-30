@@ -216,7 +216,10 @@ function summarizeTransmission(series) {
 }
 
 export function computePropagationLoss(normalizedRows, options = {}) {
-  const exclusions = normalizeWaveguideExclusions(options.excludedWaveguideIdsByChip);
+  return createPropagationAnalyzer(normalizedRows, options)(options.excludedWaveguideIdsByChip);
+}
+
+export function createPropagationAnalyzer(normalizedRows, options = {}) {
   const targetWavelengthNm = toNumber(options.targetWavelengthNm) ?? 1550;
   const windowNm = toNumber(options.windowNm) ?? 5;
   const mseThreshold = toNumber(options.mseThreshold) ?? 0.5;
@@ -228,9 +231,18 @@ export function computePropagationLoss(normalizedRows, options = {}) {
     (row, index) => resolveChipId(row, index)
   );
 
-  const byChip = Array.from(groups.entries())
-    .map(([chipId, rows]) => {
+  const chipGroups = Array.from(groups.entries());
+  const previousByChip = new Map();
+
+  return (excludedWaveguideIdsByChip) => {
+    const exclusions = normalizeWaveguideExclusions(excludedWaveguideIdsByChip);
+    const byChip = chipGroups.map(([chipId, rows]) => {
       const excludedWaveguideIds = Object.hasOwn(exclusions, chipId) ? exclusions[chipId] : [];
+      const previous = previousByChip.get(chipId);
+      if (previous?.excludedWaveguideIds.length === excludedWaveguideIds.length
+        && excludedWaveguideIds.every((id, index) => id === previous.excludedWaveguideIds[index])) {
+        return previous;
+      }
       const fitRows = rows.filter((row) => !excludedWaveguideIds.includes(propagationWaveguideId(row)));
       const spectralSeries = buildIntervalSpectralSeries(fitRows, spectralStepNm, windowNm);
       const windowedSamples = buildWindowAveragedSamples(fitRows, targetWavelengthNm, windowNm);
@@ -246,16 +258,19 @@ export function computePropagationLoss(normalizedRows, options = {}) {
         )[0]
         : null;
       const windowAverage = nearestSpectralPoint?.lossDbPerCm ?? null;
-      const transmissionSeries = buildTransmissionSeries(rows).map((item) => ({
-        ...item,
-        excluded: excludedWaveguideIds.includes(item.waveguideId),
-        label: excludedWaveguideIds.includes(item.waveguideId) ? `${item.waveguideId} (excluded from fit)` : item.waveguideId
-      }));
-      const transmissionSummary = summarizeTransmission(transmissionSeries);
+      const transmissionSeries = (previous?.transmissionSeries ?? buildTransmissionSeries(rows)).map((item) => {
+        const excluded = excludedWaveguideIds.includes(String(item.waveguideId));
+        return {
+          ...item,
+          excluded,
+          label: excluded ? `${item.waveguideId} (excluded from fit)` : item.waveguideId
+        };
+      });
+      const transmissionSummary = previous ? previous.transmissionSummary : summarizeTransmission(transmissionSeries);
       const mse = fit?.mse ?? null;
       const passMse = mse === null ? false : mse <= mseThreshold;
 
-      return {
+      const result = {
         chipId,
         excludedWaveguideIds,
         dieX: rows[0].die_x,
@@ -276,9 +291,14 @@ export function computePropagationLoss(normalizedRows, options = {}) {
         spectralStepNm,
         spectralAverageCount: nearestSpectralPoint?.sampleCount ?? 0
       };
-    })
-    .filter(Boolean);
+      previousByChip.set(chipId, result);
+      return result;
+    });
+    return summarizePropagation(byChip, { targetWavelengthNm, windowNm, mseThreshold, spectralStepNm });
+  };
+}
 
+function summarizePropagation(byChip, { targetWavelengthNm, windowNm, mseThreshold, spectralStepNm }) {
   const validByChip = byChip.filter((item) => item.passMse && item.lossDbPerCm !== null);
   const passRate = byChip.length ? (validByChip.length / byChip.length) * 100 : null;
 

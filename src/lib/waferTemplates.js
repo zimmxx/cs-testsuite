@@ -322,11 +322,21 @@ export function getWaferTemplateMeta(templateOrId = DEFAULT_WAFER_TEMPLATE_ID) {
 }
 
 export function applyWaferTemplate(row, templateOrId = DEFAULT_WAFER_TEMPLATE_ID) {
+  return applyWaferCoordinate(row, (chipId) => getWaferTemplateCoordinate(chipId, templateOrId));
+}
+
+export function createWaferTemplateApplicator(templateOrId = DEFAULT_WAFER_TEMPLATE_ID) {
+  const coordinates = layoutToMap(resolveTemplateRecord(templateOrId).layout);
+  const findCoordinate = (chipId) => coordinates.get(chipNumberFromId(chipId));
+  return (row) => applyWaferCoordinate(row, findCoordinate);
+}
+
+function applyWaferCoordinate(row, findCoordinate) {
   if (row.die_x !== null && row.die_x !== undefined && row.die_y !== null && row.die_y !== undefined) {
     return row;
   }
 
-  const coordinate = getWaferTemplateCoordinate(row.chip_id, templateOrId);
+  const coordinate = findCoordinate(row.chip_id);
   if (!coordinate) return row;
 
   return {

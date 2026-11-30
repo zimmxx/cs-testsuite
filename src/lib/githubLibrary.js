@@ -2,6 +2,21 @@ import { computePropagationLoss } from "./analysis";
 import { normalizeWaveguideExclusions } from "./propagationReview.js";
 import { normalizeTestTeamApproval } from "./datasetReview";
 import { buildNormalizedRows } from "./parsers";
+import { githubJson } from "./mpwDatabase.js";
+
+export const GITHUB_LIBRARY_MANIFEST_PATH = "public/sample-data/wst/library-index.json";
+export const GITHUB_LIBRARY_MANIFEST_V2_PATH = "public/sample-data/wst/library-index-v2.json";
+export const GITHUB_LIBRARY_ANALYTICS_PATH = "public/sample-data/wst/library-analytics.json";
+
+export async function readGithubMeasurementCatalogue(config) {
+  const [v2, analytics] = await Promise.all([
+    githubJson(config, GITHUB_LIBRARY_MANIFEST_V2_PATH, true),
+    githubJson(config, GITHUB_LIBRARY_ANALYTICS_PATH, true).catch(() => null)
+  ]);
+  const manifest = v2 ?? await githubJson(config, GITHUB_LIBRARY_MANIFEST_PATH);
+  if (!Array.isArray(manifest.data)) throw new Error("GitHub measurement catalogue must contain a dataset list.");
+  return { catalog: manifest.data, schemaVersion: v2 ? 2 : 1, analyticsIndex: analytics?.data ?? [] };
+}
 
 export const ROUTE_CONFIG_FILE_NAME = "route-config.json";
 export const LEGACY_WAVEGUIDE_CONFIG_FILE_NAME = "waveguide-config.json";

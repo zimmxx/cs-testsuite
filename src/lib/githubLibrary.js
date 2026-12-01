@@ -1126,269 +1126,188 @@ async function githubRequest(url, options = {}) {
   return response.json();
 }
 
-async function getExistingFileSha({ owner, repo, branch, path, token }) {
-  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`;
-  const result = await githubRequest(url, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "X-GitHub-Api-Version": "2022-11-28"
+const MAX_CATALOGUE_WRITE_ATTEMPTS = 3;
+const MAX_TREE_BATCH_BYTES = 4 * 1024 * 1024;
+
+function datasetId(entry) {
+  return entry.id || entry.datasetId || entry.label;
+}
+
+function mergeManifestEntries(preferred, secondary) {
+  return Array.from(new Map([...secondary, ...preferred].map((entry) => [datasetId(entry), entry])).values());
+}
+
+async function readManifestAt(config, paths) {
+  for (const path of paths.filter(Boolean)) {
+    const result = await githubJson(config, path, true);
+    if (!result) continue;
+    if (!Array.isArray(result.data) || result.data.some((entry) => !entry || !datasetId(entry))) {
+      throw new Error(`The GitHub catalogue at ${path} is invalid. No dataset changes were published.`);
     }
-  });
-  return result?.sha || null;
+    return result.data;
+  }
+  return [];
 }
 
-async function putGithubFile({ owner, repo, branch, path, token, message, content }) {
-  const existingSha = await getExistingFileSha({ owner, repo, branch, path, token });
-  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
-  return githubRequest(url, {
-    method: "PUT",
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      "X-GitHub-Api-Version": "2022-11-28"
-    },
-    body: JSON.stringify({
-      message,
-      branch,
-      content: encodeBase64Unicode(content),
-      ...(existingSha ? { sha: existingSha } : {})
-    })
-  });
-}
-
-async function deleteGithubFile({ owner, repo, branch, path, token, message }) {
-  const existingSha = await getExistingFileSha({ owner, repo, branch, path, token });
-  if (!existingSha) return null;
-
-  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
-  return githubRequest(url, {
-    method: "DELETE",
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      "X-GitHub-Api-Version": "2022-11-28"
-    },
-    body: JSON.stringify({
-      message,
-      branch,
-      sha: existingSha
-    })
-  });
-}
-
-export async function publishDatasetPackageToGithub({
-  owner,
-  repo,
-  branch,
-  token,
-  manifestPath,
-  mirrorManifestPath,
-  manifestPathV2,
-  mirrorManifestPathV2,
-  analyticsIndexPath,
-  analyticsIndexMirrorPath,
-  packageData,
-  existingManifest = [],
-  existingManifestV2 = [],
-  onProgress
-}) {
-  const nextManifest = [
-    packageData.manifestEntry,
-    ...existingManifest.filter((entry) => entry.id !== packageData.manifestEntry.id)
-  ].sort((a, b) => String(a.projectName || a.label).localeCompare(String(b.projectName || b.label)));
-
-  const nextManifestV2 = [
-    packageData.manifestEntryV2,
-    ...existingManifestV2
-      .map((entry) => upgradeManifestEntryToV2(entry))
-      .filter((entry) => entry.id !== packageData.manifestEntryV2.id)
-  ].sort((a, b) => String(a.projectName || a.label).localeCompare(String(b.projectName || b.label)));
-  const analyticsIndex = buildLibraryAnalyticsIndex(nextManifestV2);
-
-  const filesToWrite = [
-    ...packageData.traceFiles.map((file) => (
-      { path: `public/sample-data/wst/${packageData.identity.folderName}/${file.fileName}`, content: file.content }
-    )),
-    { path: `public/sample-data/wst/${packageData.identity.folderName}/README.md`, content: packageData.readme },
-    { path: `public/sample-data/wst/${packageData.identity.folderName}/${packageData.metadataFileName}`, content: packageData.metadataContent },
-    { path: `public/sample-data/wst/${packageData.identity.folderName}/${packageData.configFileName}`, content: packageData.configContent },
-    { path: `public/sample-data/wst/${packageData.identity.folderName}/${packageData.legacyConfigFileName}`, content: packageData.legacyConfigContent },
-    { path: `public/sample-data/wst/${packageData.identity.folderName}/${packageData.filenameManifestFileName}`, content: packageData.filenameManifestContent },
-    ...(manifestPath ? [{ path: manifestPath, content: JSON.stringify(nextManifest, null, 2) + "\n" }] : []),
-    ...(mirrorManifestPath ? [{ path: mirrorManifestPath, content: JSON.stringify(nextManifest, null, 2) + "\n" }] : []),
-    ...(manifestPathV2 ? [{ path: manifestPathV2, content: JSON.stringify(nextManifestV2, null, 2) + "\n" }] : []),
-    ...(mirrorManifestPathV2 ? [{ path: mirrorManifestPathV2, content: JSON.stringify(nextManifestV2, null, 2) + "\n" }] : []),
-    ...(analyticsIndexPath ? [{ path: analyticsIndexPath, content: JSON.stringify(analyticsIndex, null, 2) + "\n" }] : []),
-    ...(analyticsIndexMirrorPath ? [{ path: analyticsIndexMirrorPath, content: JSON.stringify(analyticsIndex, null, 2) + "\n" }] : [])
+function catalogueTreeEntries(config, manifest, manifestV2) {
+  const analytics = buildLibraryAnalyticsIndex(manifestV2);
+  const indexes = [
+    [config.manifestPath, manifest], [config.mirrorManifestPath, manifest],
+    [config.manifestPathV2, manifestV2], [config.mirrorManifestPathV2, manifestV2],
+    [config.analyticsIndexPath, analytics], [config.analyticsIndexMirrorPath, analytics]
   ];
-
-  let completed = 0;
-  for (const file of filesToWrite) {
-    onProgress?.({ completed, total: filesToWrite.length, path: file.path });
-    await putGithubFile({
-      owner,
-      repo,
-      branch,
-      token,
-      path: file.path,
-      content: file.content,
-      message: `Add measurement dataset ${packageData.identity.label}`
-    });
-    completed += 1;
-    onProgress?.({ completed, total: filesToWrite.length, path: file.path });
-  }
-
-  return {
-    manifest: nextManifest,
-    manifestV2: nextManifestV2,
-    folderUrl: `https://github.com/${owner}/${repo}/tree/${branch}/public/sample-data/wst/${packageData.identity.folderName}`
-  };
+  return indexes.filter(([path]) => path).map(([path, entries]) => ({
+    path, content: JSON.stringify(entries, null, 2) + "\n"
+  }));
 }
 
-export async function updatePublishedDatasetMetadataOnGithub({
-  owner,
-  repo,
-  branch,
-  token,
-  manifestPath,
-  mirrorManifestPath,
-  manifestPathV2,
-  mirrorManifestPathV2,
-  analyticsIndexPath,
-  analyticsIndexMirrorPath,
-  dataset,
-  metadata,
-  existingManifest = [],
-  existingManifestV2 = [],
-  onProgress
-}) {
-  const manifestEntry = buildUpdatedPublishedDatasetManifestEntry(dataset, metadata.namingOverrides, metadata);
-  const nextManifest = [manifestEntry, ...existingManifest.filter((entry) => entry.id !== dataset.id)]
-    .sort((a, b) => String(a.projectName || a.label).localeCompare(String(b.projectName || b.label)));
-  const nextManifestV2 = [manifestEntry, ...existingManifestV2.filter((entry) => entry.id !== dataset.id)]
-    .sort((a, b) => String(a.projectName || a.label).localeCompare(String(b.projectName || b.label)));
-  const analyticsIndex = buildLibraryAnalyticsIndex(nextManifestV2);
-  const filesToWrite = [
-    {
-      path: `public/${dataset.folder}/metadata.json`,
-      content: JSON.stringify(metadata, null, 2) + "\n"
-    },
-    ...(manifestPath ? [{ path: manifestPath, content: JSON.stringify(nextManifest, null, 2) + "\n" }] : []),
-    ...(mirrorManifestPath ? [{ path: mirrorManifestPath, content: JSON.stringify(nextManifest, null, 2) + "\n" }] : []),
-    ...(manifestPathV2 ? [{ path: manifestPathV2, content: JSON.stringify(nextManifestV2, null, 2) + "\n" }] : []),
-    ...(mirrorManifestPathV2 ? [{ path: mirrorManifestPathV2, content: JSON.stringify(nextManifestV2, null, 2) + "\n" }] : []),
-    ...(analyticsIndexPath ? [{ path: analyticsIndexPath, content: JSON.stringify(analyticsIndex, null, 2) + "\n" }] : []),
-    ...(analyticsIndexMirrorPath ? [{ path: analyticsIndexMirrorPath, content: JSON.stringify(analyticsIndex, null, 2) + "\n" }] : [])
+function measurementTreeBatches(files) {
+  const encoder = new TextEncoder();
+  const batches = [];
+  let size = 0;
+  for (const file of files) {
+    const entry = {
+      path: file.path, mode: "100644", type: "blob",
+      ...(file.content === null ? { sha: null } : { content: file.content })
+    };
+    const bytes = encoder.encode(JSON.stringify(entry)).length + 1;
+    if (!size || size + bytes > MAX_TREE_BATCH_BYTES) {
+      batches.push([]);
+      size = 0;
+    }
+    batches.at(-1).push(entry);
+    size += bytes;
+  }
+  return batches;
+}
+
+async function commitMeasurementCatalogue(config, id, prepare) {
+  const { owner, repo, branch, token, onProgress } = config;
+  if (!owner || !repo || !branch || !token) {
+    throw new Error("GitHub owner, repository, branch and token are required.");
+  }
+
+  const root = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const encodedBranch = branch.split("/").map(encodeURIComponent).join("/");
+  const refPath = `/git/refs/heads/${encodedBranch}`;
+  const readRefPath = `/git/ref/heads/${encodedBranch}`;
+  async function api(path, method = "GET", body, optional = false) {
+    const result = await githubRequest(root + path, {
+      method,
+      cache: "no-store",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    if (!result && !optional) {
+      throw new Error("GitHub could not find the repository, branch or commit. Check the repository settings and token access.");
+    }
+    return result;
+  }
+
+  const sortByProject = (left, right) => String(left.projectName || left.label).localeCompare(String(right.projectName || right.label));
+  let initialDataset;
+  for (let attempt = 0; attempt < MAX_CATALOGUE_WRITE_ATTEMPTS; attempt += 1) {
+    const head = (await api(readRefPath)).object.sha;
+    const pinned = { ...config, branch: head };
+    const [legacy, v2, parent] = await Promise.all([
+      readManifestAt(pinned, [config.manifestPath, config.mirrorManifestPath]),
+      readManifestAt(pinned, [config.manifestPathV2, config.mirrorManifestPathV2]),
+      api(`/git/commits/${head}`)
+    ]);
+    const manifest = mergeManifestEntries(legacy, v2);
+    const manifestV2 = mergeManifestEntries(v2, legacy.map(upgradeManifestEntryToV2));
+    const currentDataset = manifestV2.find((entry) => datasetId(entry) === id);
+    const currentVersion = JSON.stringify(currentDataset ?? null);
+    if (attempt === 0) initialDataset = currentVersion;
+    else if (currentVersion !== initialDataset) {
+      throw new Error("This dataset changed on GitHub during the operation. Refresh the library and review it before trying again.");
+    }
+
+    const { files, entry, entryV2 = entry, message } = await prepare(currentDataset, api, head);
+    const nextManifest = [...manifest.filter((item) => datasetId(item) !== id), ...(entry ? [entry] : [])].sort(sortByProject);
+    const nextManifestV2 = [...manifestV2.filter((item) => datasetId(item) !== id), ...(entryV2 ? [entryV2] : [])].sort(sortByProject);
+    const updates = [...files, ...catalogueTreeEntries(config, nextManifest, nextManifestV2)];
+    let completed = 0;
+    let treeSha = parent.tree.sha;
+    for (const batch of measurementTreeBatches(updates)) {
+      onProgress?.({ completed, total: updates.length, path: batch[0].path });
+      treeSha = (await api("/git/trees", "POST", { base_tree: treeSha, tree: batch })).sha;
+      completed += batch.length;
+    }
+
+    const commit = await api("/git/commits", "POST", { message, tree: treeSha, parents: [head] });
+    try {
+      await api(refPath, "PATCH", { sha: commit.sha, force: false });
+    } catch (error) {
+      if (error.githubStatus !== 409 && error.githubStatus !== 422) throw error;
+      if ((await api(readRefPath)).object.sha === head) throw error;
+      continue;
+    }
+    onProgress?.({ completed, total: updates.length, path: updates.at(-1)?.path ?? "" });
+    return { manifest: nextManifest, manifestV2: nextManifestV2 };
+  }
+  throw new Error("The GitHub branch kept changing while saving. No dataset changes were published. Please try again.");
+}
+
+export async function publishDatasetPackageToGithub({ packageData, ...config }) {
+  const { owner, repo, branch } = config;
+  const { identity } = packageData;
+  const folder = `public/sample-data/wst/${identity.folderName}`;
+  const files = [
+    ...packageData.traceFiles.map((file) => ({ path: `${folder}/${file.fileName}`, content: file.content })),
+    { path: `${folder}/README.md`, content: packageData.readme },
+    { path: `${folder}/${packageData.metadataFileName}`, content: packageData.metadataContent },
+    { path: `${folder}/${packageData.configFileName}`, content: packageData.configContent },
+    { path: `${folder}/${packageData.legacyConfigFileName}`, content: packageData.legacyConfigContent },
+    { path: `${folder}/${packageData.filenameManifestFileName}`, content: packageData.filenameManifestContent }
   ];
-
-  let completed = 0;
-  for (const file of filesToWrite) {
-    onProgress?.({ completed, total: filesToWrite.length, path: file.path });
-    await putGithubFile({
-      owner,
-      repo,
-      branch,
-      token,
-      path: file.path,
-      content: file.content,
-      message: `Update measurement dataset metadata ${manifestEntry.label}`
-    });
-    completed += 1;
-    onProgress?.({ completed, total: filesToWrite.length, path: file.path });
-  }
-
-  return {
-    manifest: nextManifest,
-    manifestV2: nextManifestV2,
-    folderUrl: `https://github.com/${owner}/${repo}/tree/${branch}/public/${dataset.folder}`
-  };
+  const result = await commitMeasurementCatalogue(config, datasetId(packageData.manifestEntry), () => ({
+    files,
+    entry: packageData.manifestEntry,
+    entryV2: packageData.manifestEntryV2,
+    message: `Add measurement dataset ${identity.label}`
+  }));
+  return { ...result, folderUrl: `https://github.com/${owner}/${repo}/tree/${branch}/${folder}` };
 }
 
-export async function deletePublishedDatasetFromGithub({
-  owner,
-  repo,
-  branch,
-  token,
-  manifestPath,
-  mirrorManifestPath,
-  manifestPathV2,
-  mirrorManifestPathV2,
-  analyticsIndexPath,
-  analyticsIndexMirrorPath,
-  dataset,
-  existingManifest = [],
-  existingManifestV2 = [],
-  onProgress
-}) {
-  if (!owner || !repo || !token) {
-    throw new Error("GitHub owner, repo, and token are required.");
-  }
+export async function updatePublishedDatasetMetadataOnGithub({ dataset, metadata, ...config }) {
+  const { owner, repo, branch } = config;
+  const result = await commitMeasurementCatalogue(config, dataset.id, (currentDataset) => {
+    if (!currentDataset) throw new Error("This dataset is no longer in the GitHub catalogue. Refresh the library before editing.");
+    const entry = buildUpdatedPublishedDatasetManifestEntry(currentDataset, metadata.namingOverrides, metadata);
+    return {
+      files: [{ path: `public/${currentDataset.folder}/metadata.json`, content: JSON.stringify(metadata, null, 2) + "\n" }],
+      entry,
+      message: `Update measurement dataset metadata ${entry.label}`
+    };
+  });
+  return { ...result, folderUrl: `https://github.com/${owner}/${repo}/tree/${branch}/public/${dataset.folder}` };
+}
+
+export async function deletePublishedDatasetFromGithub({ dataset, ...config }) {
   if (!dataset?.id || !dataset?.folder) {
     throw new Error("Published dataset metadata is incomplete.");
   }
 
-  const nextManifest = existingManifest.filter((entry) => entry?.id !== dataset.id)
-    .sort((a, b) => String(a.projectName || a.label).localeCompare(String(b.projectName || b.label)));
-  const nextManifestV2 = existingManifestV2.filter((entry) => entry?.id !== dataset.id)
-    .sort((a, b) => String(a.projectName || a.label).localeCompare(String(b.projectName || b.label)));
-  const analyticsIndex = buildLibraryAnalyticsIndex(nextManifestV2);
-  const datasetFolder = String(dataset.folder || "").replace(/^\/+|\/+$/g, "");
-  const datasetFiles = Array.isArray(dataset.files) ? dataset.files.filter(Boolean) : [];
-  const deletePaths = unique([
-    `public/${datasetFolder}/README.md`,
-    `public/${datasetFolder}/metadata.json`,
-    `public/${datasetFolder}/${ROUTE_CONFIG_FILE_NAME}`,
-    `public/${datasetFolder}/${FILENAME_MANIFEST_FILE_NAME}`,
-    `public/${datasetFolder}/waveguide-config.json`,
-    ...datasetFiles.map((fileName) => `public/${datasetFolder}/${fileName}`)
-  ]);
-  const writes = [
-    manifestPath ? { path: manifestPath, content: JSON.stringify(nextManifest, null, 2) + "\n", message: `Remove ${dataset.label || dataset.id} from library manifest` } : null,
-    mirrorManifestPath ? { path: mirrorManifestPath, content: JSON.stringify(nextManifest, null, 2) + "\n", message: `Mirror removal of ${dataset.label || dataset.id} from library manifest` } : null,
-    manifestPathV2 ? { path: manifestPathV2, content: JSON.stringify(nextManifestV2, null, 2) + "\n", message: `Remove ${dataset.label || dataset.id} from library manifest v2` } : null,
-    mirrorManifestPathV2 ? { path: mirrorManifestPathV2, content: JSON.stringify(nextManifestV2, null, 2) + "\n", message: `Mirror removal of ${dataset.label || dataset.id} from library manifest v2` } : null,
-    analyticsIndexPath ? { path: analyticsIndexPath, content: JSON.stringify(analyticsIndex, null, 2) + "\n", message: `Remove ${dataset.label || dataset.id} from library analytics cache` } : null,
-    analyticsIndexMirrorPath ? { path: analyticsIndexMirrorPath, content: JSON.stringify(analyticsIndex, null, 2) + "\n", message: `Mirror removal of ${dataset.label || dataset.id} from library analytics cache` } : null
-  ].filter(Boolean);
-
-  let completed = 0;
-  const total = deletePaths.length + writes.length;
-  for (const path of deletePaths) {
-    onProgress?.({ completed, total, path });
-    await deleteGithubFile({
-      owner,
-      repo,
-      branch,
-      token,
-      path,
-      message: `Delete measurement dataset ${dataset.label || dataset.id}`
-    });
-    completed += 1;
-    onProgress?.({ completed, total, path });
-  }
-
-  for (const file of writes) {
-    onProgress?.({ completed, total, path: file.path });
-    await putGithubFile({
-      owner,
-      repo,
-      branch,
-      token,
-      path: file.path,
-      content: file.content,
-      message: file.message
-    });
-    completed += 1;
-    onProgress?.({ completed, total, path: file.path });
-  }
-
-  return {
-    manifest: nextManifest,
-    manifestV2: nextManifestV2
-  };
+  return commitMeasurementCatalogue(config, dataset.id, async (currentDataset, api, head) => {
+    if (!currentDataset) throw new Error("This dataset is no longer in the GitHub catalogue. Refresh the library before deleting.");
+    const folder = `public/${currentDataset.folder}`;
+    const encodedFolder = folder.split("/").map(encodeURIComponent).join("/");
+    const contents = await api(`/contents/${encodedFolder}?ref=${encodeURIComponent(head)}`, "GET", null, true);
+    const names = new Set([
+      "README.md", "metadata.json", ROUTE_CONFIG_FILE_NAME, FILENAME_MANIFEST_FILE_NAME,
+      LEGACY_WAVEGUIDE_CONFIG_FILE_NAME, ...(currentDataset.files || [])
+    ]);
+    const files = (contents ?? [])
+      .filter((file) => file.type === "file" && names.has(file.name))
+      .map((file) => ({ path: `${folder}/${file.name}`, content: null }));
+    return { files, message: `Delete measurement dataset ${currentDataset.label || dataset.id}` };
+  });
 }
 
 export function buildGithubDatasetPackage(dataset) {

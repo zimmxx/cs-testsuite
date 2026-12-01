@@ -3125,8 +3125,6 @@ export default function App() {
         analyticsIndexMirrorPath: GITHUB_LIBRARY_ANALYTICS_MIRROR_PATH,
         dataset,
         metadata: nextMetadata,
-        existingManifest: remoteLibraryDatasets,
-        existingManifestV2: remoteLibraryDatasets,
         onProgress: ({ completed, total, path }) => {
           setRemoteLibraryStatus(`Updating GitHub metadata: ${completed}/${total} files processed. Latest: ${path}`);
         }
@@ -3179,8 +3177,6 @@ export default function App() {
         analyticsIndexPath: GITHUB_LIBRARY_ANALYTICS_PATH,
         analyticsIndexMirrorPath: GITHUB_LIBRARY_ANALYTICS_MIRROR_PATH,
         dataset,
-        existingManifest: remoteLibraryDatasets,
-        existingManifestV2: remoteLibraryDatasets,
         onProgress: ({ completed, total, path }) => {
           setRemoteLibraryStatus(`Deleting published dataset: ${completed}/${total} files processed. Latest: ${path}`);
         }
@@ -4254,8 +4250,6 @@ export default function App() {
         analyticsIndexPath: GITHUB_LIBRARY_ANALYTICS_PATH,
         analyticsIndexMirrorPath: GITHUB_LIBRARY_ANALYTICS_MIRROR_PATH,
         packageData,
-        existingManifest: remoteLibraryDatasets,
-        existingManifestV2: remoteLibraryDatasets,
         onProgress: ({ completed, total, path }) => {
           setRemoteLibraryStatus(`Publishing to GitHub: ${completed}/${total} files processed. Latest: ${path}`);
         }

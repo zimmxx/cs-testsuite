@@ -141,22 +141,176 @@ test('manual approval is independent of processing fits and defaults safely for 
   assert.equal(reviewHelpers.testTeamApproval({ namingOverrides: { testTeamApproval: 'Fail' }, testTeamApproval: 'Pass' }).label, 'Rejected');
 });
 
+const githubCatalogueConfig = {
+  owner: 'example', repo: 'example', branch: 'main', token: 'test-token',
+  manifestPath: 'library-index.json', manifestPathV2: 'library-index-v2.json', analyticsIndexPath: 'library-analytics.json'
+};
+
+function catalogueDataset(id) {
+  return {
+    id, label: id, projectName: 'MPW48', schemaVersion: 2,
+    folder: `sample-data/wst/${id}`, files: ['Chip1_WG1.txt'],
+    analyticsReview: { fittedChips: 1, selectedChipCount: 1 }
+  };
+}
+
+function mockCatalogueGithub({ states, moveBranch = false, rejectTree = false, folderFiles = [] }) {
+  const trees = [];
+  const commits = [];
+  const refUpdates = [];
+  let head = 'initial';
+  const fetch = async (url, options = {}) => {
+    const request = new URL(url);
+    const path = request.pathname.replace('/repos/example/example', '');
+    const method = options.method || 'GET';
+    const body = options.body && JSON.parse(options.body);
+    if (method === 'GET' && path === '/git/ref/heads/main') return Response.json({ object: { sha: head } });
+    if (method === 'GET' && path.startsWith('/git/commits/')) {
+      return Response.json({ tree: { sha: `base-${path.split('/').at(-1)}` } });
+    }
+    if (method === 'GET' && path.startsWith('/contents/')) {
+      const ref = request.searchParams.get('ref');
+      assert.ok(['initial', 'concurrent'].includes(ref), 'read catalogue and files from the pinned commit');
+      if (path.startsWith('/contents/public/')) return Response.json(folderFiles.map(name => ({ type: 'file', name })));
+      const key = path.endsWith('index-v2.json') ? 'v2' : 'legacy';
+      const data = states[ref][key];
+      return data === undefined ? new Response(null, { status: 404 })
+        : Response.json({ content: Buffer.from(JSON.stringify(data)).toString('base64') });
+    }
+    if (method === 'POST' && path === '/git/trees') {
+      trees.push(body);
+      if (rejectTree) return Response.json({ message: 'Tree could not be created' }, { status: 422 });
+      return Response.json({ sha: `tree-${trees.length}` });
+    }
+    if (method === 'POST' && path === '/git/commits') {
+      commits.push(body);
+      return Response.json({ sha: `commit-${commits.length}` });
+    }
+    if (method === 'PATCH' && path === '/git/refs/heads/main') {
+      refUpdates.push(body);
+      assert.equal(body.force, false);
+      if (moveBranch && head === 'initial') {
+        head = 'concurrent';
+        return Response.json({ message: 'Update is not a fast forward' }, { status: 422 });
+      }
+      head = body.sha;
+      return Response.json({ object: { sha: head } });
+    }
+    assert.fail(`Unexpected GitHub request: ${method} ${path}`);
+  };
+  return { fetch, trees, commits, refUpdates, get head() { return head; } };
+}
+
 test('published approval and current review updates do not upload measurement traces', async () => {
   const originalFetch = globalThis.fetch;
-  const writes = [];
-  globalThis.fetch = async (url, options = {}) => {
-    if (options.method === 'PUT') writes.push({ path: new URL(url).pathname.split('/contents/')[1], content: JSON.parse(Buffer.from(JSON.parse(options.body).content, 'base64').toString('utf8')) });
-    return new Response(JSON.stringify({ sha: 'existing-sha' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  };
+  const dataset = catalogueDataset('published');
+  const github = mockCatalogueGithub({ states: { initial: { legacy: [dataset], v2: [dataset] } } });
+  globalThis.fetch = github.fetch;
   try {
-    const dataset = { id: 'published', projectName: 'MPW48', folder: 'sample-data/wst/published', files: ['Chip1_WG1.txt'], analyticsReview: { fittedChips: 1, selectedChipCount: 1 } };
     const metadata = { testTeamApproval: 'Accepted with conditions', testTeamComments: 'One die needs follow-up', analyticsReview: dataset.analyticsReview };
-    const result = await libraryHelpers.updatePublishedDatasetMetadataOnGithub({ owner: 'example', repo: 'example', branch: 'main', token: 'test-token', dataset, metadata, manifestPath: 'library-index.json', manifestPathV2: 'library-index-v2.json', analyticsIndexPath: 'library-analytics.json', existingManifest: [dataset], existingManifestV2: [dataset] });
-    assert.deepEqual(writes.map((write) => write.path), ['public/sample-data/wst/published/metadata.json', 'library-index.json', 'library-index-v2.json', 'library-analytics.json']);
-    assert.equal(writes[0].content.testTeamApproval, 'Accepted with conditions');
+    const result = await libraryHelpers.updatePublishedDatasetMetadataOnGithub({ ...githubCatalogueConfig, dataset, metadata });
+    const writes = github.trees.flatMap(tree => tree.tree);
+    assert.deepEqual(writes.map(write => write.path), ['public/sample-data/wst/published/metadata.json', 'library-index.json', 'library-index-v2.json', 'library-analytics.json']);
+    assert.equal(JSON.parse(writes[0].content).testTeamApproval, 'Accepted with conditions');
     assert.equal(result.manifestV2[0].testTeamApproval, 'Accepted with conditions');
     assert.equal(result.manifestV2[0].analyticsReview.fittedChips, 1);
     assert.deepEqual(result.manifestV2[0].files, dataset.files);
+    assert.equal(github.refUpdates.length, 1);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+function cataloguePackage() {
+  return {
+    identity: { folderName: 'new-dataset', label: 'New dataset' },
+    manifestEntry: catalogueDataset('new-dataset'),
+    manifestEntryV2: catalogueDataset('new-dataset'),
+    traceFiles: [{ fileName: 'Chip1_WG1.txt', content: '1550\t0.1' }],
+    readme: '# New dataset',
+    metadataFileName: 'metadata.json', metadataContent: '{}',
+    configFileName: 'route-config.json', configContent: '{}',
+    legacyConfigFileName: 'waveguide-config.json', legacyConfigContent: '{}',
+    filenameManifestFileName: 'filename-manifest.csv', filenameManifestContent: 'original_filename,trace_filename'
+  };
+}
+
+test('publishing preserves current catalogue entries and retries on top of a concurrent publish', async () => {
+  const originalFetch = globalThis.fetch;
+  const current = catalogueDataset('current');
+  const earlierLegacy = catalogueDataset('legacy-only');
+  const concurrent = catalogueDataset('concurrent');
+  const github = mockCatalogueGithub({
+    moveBranch: true,
+    states: {
+      initial: { legacy: [current, earlierLegacy], v2: [current] },
+      concurrent: { legacy: [current, earlierLegacy, concurrent], v2: [current, concurrent] }
+    }
+  });
+  globalThis.fetch = github.fetch;
+  try {
+    const result = await libraryHelpers.publishDatasetPackageToGithub({
+      ...githubCatalogueConfig, packageData: cataloguePackage(),
+      existingManifest: [catalogueDataset('stale-browser-only')], existingManifestV2: []
+    });
+    const expected = ['concurrent', 'current', 'legacy-only', 'new-dataset'];
+    assert.deepEqual(result.manifest.map(entry => entry.id).sort(), expected);
+    assert.deepEqual(result.manifestV2.map(entry => entry.id).sort(), expected);
+    assert.deepEqual(github.commits.map(commit => commit.parents), [['initial'], ['concurrent']]);
+    assert.deepEqual(github.refUpdates, [{ sha: 'commit-1', force: false }, { sha: 'commit-2', force: false }]);
+    const lastTree = github.trees.at(-1);
+    assert.equal(lastTree.base_tree, 'base-concurrent');
+    assert.ok(lastTree.tree.some(write => write.path.endsWith('/new-dataset/Chip1_WG1.txt')));
+    assert.deepEqual(JSON.parse(lastTree.tree.find(write => write.path === 'library-analytics.json').content).map(entry => entry.id).sort(), expected);
+    assert.equal(github.head, 'commit-2');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('publish failure leaves the branch unchanged, including its catalogue', async () => {
+  const originalFetch = globalThis.fetch;
+  const current = catalogueDataset('current');
+  const github = mockCatalogueGithub({ states: { initial: { v2: [current] } }, rejectTree: true });
+  globalThis.fetch = github.fetch;
+  try {
+    await assert.rejects(libraryHelpers.publishDatasetPackageToGithub({
+      ...githubCatalogueConfig, packageData: cataloguePackage()
+    }), /Tree could not be created/);
+    assert.deepEqual(github.refUpdates, []);
+    assert.equal(github.head, 'initial');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('large publishes chain tree batches and update the branch only once', async () => {
+  const originalFetch = globalThis.fetch;
+  const github = mockCatalogueGithub({ states: { initial: { v2: [] } } });
+  const packageData = cataloguePackage();
+  const content = '1550\t0.1\n'.repeat(250_000);
+  packageData.traceFiles = ['Chip1_WG1.txt', 'Chip1_WG2.txt'].map(fileName => ({ fileName, content }));
+  globalThis.fetch = github.fetch;
+  try {
+    await libraryHelpers.publishDatasetPackageToGithub({ ...githubCatalogueConfig, packageData });
+    assert.deepEqual(github.trees.map(tree => tree.base_tree), ['base-initial', 'tree-1']);
+    assert.equal(github.commits[0].tree, 'tree-2');
+    assert.equal(github.refUpdates.length, 1);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('deleting a dataset removes its files and index records in the same commit', async () => {
+  const originalFetch = globalThis.fetch;
+  const dataset = catalogueDataset('delete-me');
+  const other = catalogueDataset('keep-me');
+  const github = mockCatalogueGithub({
+    states: { initial: { legacy: [dataset, other], v2: [dataset, other] } },
+    folderFiles: ['Chip1_WG1.txt', 'metadata.json', 'unlisted.txt']
+  });
+  globalThis.fetch = github.fetch;
+  try {
+    const result = await libraryHelpers.deletePublishedDatasetFromGithub({ ...githubCatalogueConfig, dataset });
+    const writes = github.trees.flatMap(tree => tree.tree);
+    assert.deepEqual(writes.filter(write => write.sha === null).map(write => write.path), [
+      'public/sample-data/wst/delete-me/Chip1_WG1.txt', 'public/sample-data/wst/delete-me/metadata.json'
+    ]);
+    assert.deepEqual(result.manifestV2, [other]);
+    assert.equal(github.refUpdates.length, 1);
+    assert.equal(github.commits[0].tree, 'tree-1');
   } finally { globalThis.fetch = originalFetch; }
 });
 

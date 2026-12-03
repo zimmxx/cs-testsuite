@@ -3352,6 +3352,598 @@
     "projectCode": "MPW46"
   },
   {
+    "id": "mpw47_soi220nmactive_slot11_step115_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "label": "MPW47_SOI220nmActive_Slot11_Step115_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "projectName": "MPW47",
+    "waferName": "SlotUndefined",
+    "selectedDate": "2026-12-01",
+    "measurementDate": "2026-12-01",
+    "publishedDate": "2026-12-03",
+    "folder": "sample-data/wst/MPW47_SOI220nmActive_Slot11_Step115_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "sourceType": "Automated WST trace set",
+    "measurementMode": "Automated WST",
+    "measurementType": "PropagationLoss",
+    "opticalMode": "1550nm_TE",
+    "alignmentMode": "AutoAlign",
+    "mpw": "MPW47",
+    "slot": "Slot11",
+    "processStep": "Step115",
+    "testTeamApproval": "Accepted",
+    "stepDescription": "",
+    "testTeamComments": "The prop loss fit has been filtered to improve the MSE.",
+    "waveguideType": "Waveguide",
+    "platformId": "soi220nmactive",
+    "platformLabel": "SOI220nmActive",
+    "buildingBlockId": "strip_waveguide",
+    "buildingBlockLabel": "STRIP_Waveguide",
+    "pdkMonitorBuildingBlock": "SOI220nm_1550nm_TE_STRIP_Waveguide",
+    "traceCount": 292,
+    "rowCount": 3796292,
+    "chipCount": 42,
+    "waveguideCount": 7,
+    "wavelengthMinNm": 1500.0005166520118,
+    "wavelengthMaxNm": 1629.9987499853453,
+    "files": [
+      "Chip1_WG1.txt",
+      "Chip1_WG2.txt",
+      "Chip1_WG3.txt",
+      "Chip1_WG4.txt",
+      "Chip1_WG5.txt",
+      "Chip2_WG1.txt",
+      "Chip2_WG2.txt",
+      "Chip2_WG3.txt",
+      "Chip2_WG4.txt",
+      "Chip2_WG5.txt",
+      "Chip2_WG6.txt",
+      "Chip2_WG7.txt",
+      "Chip3_WG1.txt",
+      "Chip3_WG2.txt",
+      "Chip3_WG3.txt",
+      "Chip3_WG4.txt",
+      "Chip3_WG5.txt",
+      "Chip3_WG6.txt",
+      "Chip3_WG7.txt",
+      "Chip4_WG1.txt",
+      "Chip4_WG2.txt",
+      "Chip4_WG3.txt",
+      "Chip4_WG4.txt",
+      "Chip4_WG5.txt",
+      "Chip4_WG6.txt",
+      "Chip4_WG7.txt",
+      "Chip7_WG1.txt",
+      "Chip7_WG2.txt",
+      "Chip7_WG3.txt",
+      "Chip7_WG4.txt",
+      "Chip7_WG5.txt",
+      "Chip7_WG6.txt",
+      "Chip7_WG7.txt",
+      "Chip8_WG1.txt",
+      "Chip8_WG2.txt",
+      "Chip8_WG3.txt",
+      "Chip8_WG4.txt",
+      "Chip8_WG5.txt",
+      "Chip8_WG6.txt",
+      "Chip8_WG7.txt",
+      "Chip9_WG1.txt",
+      "Chip9_WG2.txt",
+      "Chip9_WG3.txt",
+      "Chip9_WG4.txt",
+      "Chip9_WG5.txt",
+      "Chip9_WG6.txt",
+      "Chip9_WG7.txt",
+      "Chip13_WG1.txt",
+      "Chip13_WG2.txt",
+      "Chip13_WG3.txt",
+      "Chip13_WG4.txt",
+      "Chip13_WG5.txt",
+      "Chip13_WG6.txt",
+      "Chip13_WG7.txt",
+      "Chip14_WG1.txt",
+      "Chip14_WG2.txt",
+      "Chip14_WG3.txt",
+      "Chip14_WG4.txt",
+      "Chip14_WG5.txt",
+      "Chip14_WG6.txt",
+      "Chip14_WG7.txt",
+      "Chip15_WG1.txt",
+      "Chip15_WG2.txt",
+      "Chip15_WG3.txt",
+      "Chip15_WG4.txt",
+      "Chip15_WG5.txt",
+      "Chip15_WG6.txt",
+      "Chip15_WG7.txt",
+      "Chip18_WG1.txt",
+      "Chip18_WG2.txt",
+      "Chip18_WG3.txt",
+      "Chip18_WG4.txt",
+      "Chip18_WG5.txt",
+      "Chip18_WG6.txt",
+      "Chip18_WG7.txt",
+      "Chip19_WG1.txt",
+      "Chip19_WG2.txt",
+      "Chip19_WG3.txt",
+      "Chip19_WG4.txt",
+      "Chip19_WG5.txt",
+      "Chip19_WG6.txt",
+      "Chip19_WG7.txt",
+      "Chip20_WG1.txt",
+      "Chip20_WG2.txt",
+      "Chip20_WG3.txt",
+      "Chip20_WG4.txt",
+      "Chip20_WG5.txt",
+      "Chip20_WG6.txt",
+      "Chip20_WG7.txt",
+      "Chip21_WG1.txt",
+      "Chip21_WG2.txt",
+      "Chip21_WG3.txt",
+      "Chip21_WG4.txt",
+      "Chip21_WG5.txt",
+      "Chip21_WG6.txt",
+      "Chip21_WG7.txt",
+      "Chip22_WG1.txt",
+      "Chip22_WG2.txt",
+      "Chip22_WG3.txt",
+      "Chip22_WG4.txt",
+      "Chip22_WG5.txt",
+      "Chip22_WG6.txt",
+      "Chip22_WG7.txt",
+      "Chip23_WG1.txt",
+      "Chip23_WG2.txt",
+      "Chip23_WG3.txt",
+      "Chip23_WG4.txt",
+      "Chip23_WG5.txt",
+      "Chip23_WG6.txt",
+      "Chip23_WG7.txt",
+      "Chip24_WG1.txt",
+      "Chip24_WG2.txt",
+      "Chip24_WG3.txt",
+      "Chip24_WG4.txt",
+      "Chip24_WG5.txt",
+      "Chip24_WG6.txt",
+      "Chip24_WG7.txt",
+      "Chip25_WG1.txt",
+      "Chip25_WG2.txt",
+      "Chip25_WG3.txt",
+      "Chip25_WG4.txt",
+      "Chip25_WG5.txt",
+      "Chip25_WG6.txt",
+      "Chip25_WG7.txt",
+      "Chip26_WG1.txt",
+      "Chip26_WG2.txt",
+      "Chip26_WG3.txt",
+      "Chip26_WG4.txt",
+      "Chip26_WG5.txt",
+      "Chip26_WG6.txt",
+      "Chip26_WG7.txt",
+      "Chip27_WG1.txt",
+      "Chip27_WG2.txt",
+      "Chip27_WG3.txt",
+      "Chip27_WG4.txt",
+      "Chip27_WG5.txt",
+      "Chip27_WG6.txt",
+      "Chip27_WG7.txt",
+      "Chip28_WG1.txt",
+      "Chip28_WG2.txt",
+      "Chip28_WG3.txt",
+      "Chip28_WG4.txt",
+      "Chip28_WG5.txt",
+      "Chip28_WG6.txt",
+      "Chip28_WG7.txt",
+      "Chip29_WG1.txt",
+      "Chip29_WG2.txt",
+      "Chip29_WG3.txt",
+      "Chip29_WG4.txt",
+      "Chip29_WG5.txt",
+      "Chip29_WG6.txt",
+      "Chip29_WG7.txt",
+      "Chip30_WG1.txt",
+      "Chip30_WG2.txt",
+      "Chip30_WG3.txt",
+      "Chip30_WG4.txt",
+      "Chip30_WG5.txt",
+      "Chip30_WG6.txt",
+      "Chip30_WG7.txt",
+      "Chip31_WG1.txt",
+      "Chip31_WG2.txt",
+      "Chip31_WG3.txt",
+      "Chip31_WG4.txt",
+      "Chip31_WG5.txt",
+      "Chip31_WG6.txt",
+      "Chip31_WG7.txt",
+      "Chip32_WG1.txt",
+      "Chip32_WG2.txt",
+      "Chip32_WG3.txt",
+      "Chip32_WG4.txt",
+      "Chip32_WG5.txt",
+      "Chip32_WG6.txt",
+      "Chip32_WG7.txt",
+      "Chip33_WG1.txt",
+      "Chip33_WG2.txt",
+      "Chip33_WG3.txt",
+      "Chip33_WG4.txt",
+      "Chip33_WG5.txt",
+      "Chip33_WG6.txt",
+      "Chip33_WG7.txt",
+      "Chip34_WG1.txt",
+      "Chip34_WG2.txt",
+      "Chip34_WG3.txt",
+      "Chip34_WG4.txt",
+      "Chip34_WG5.txt",
+      "Chip34_WG6.txt",
+      "Chip34_WG7.txt",
+      "Chip35_WG1.txt",
+      "Chip35_WG2.txt",
+      "Chip35_WG3.txt",
+      "Chip35_WG4.txt",
+      "Chip35_WG5.txt",
+      "Chip35_WG6.txt",
+      "Chip35_WG7.txt",
+      "Chip36_WG1.txt",
+      "Chip36_WG2.txt",
+      "Chip36_WG3.txt",
+      "Chip36_WG4.txt",
+      "Chip36_WG5.txt",
+      "Chip36_WG6.txt",
+      "Chip36_WG7.txt",
+      "Chip37_WG1.txt",
+      "Chip37_WG2.txt",
+      "Chip37_WG3.txt",
+      "Chip37_WG4.txt",
+      "Chip37_WG5.txt",
+      "Chip37_WG6.txt",
+      "Chip37_WG7.txt",
+      "Chip38_WG1.txt",
+      "Chip38_WG2.txt",
+      "Chip38_WG3.txt",
+      "Chip38_WG4.txt",
+      "Chip38_WG5.txt",
+      "Chip38_WG6.txt",
+      "Chip38_WG7.txt",
+      "Chip40_WG1.txt",
+      "Chip40_WG2.txt",
+      "Chip40_WG3.txt",
+      "Chip40_WG4.txt",
+      "Chip40_WG5.txt",
+      "Chip40_WG6.txt",
+      "Chip40_WG7.txt",
+      "Chip41_WG1.txt",
+      "Chip41_WG2.txt",
+      "Chip41_WG3.txt",
+      "Chip41_WG4.txt",
+      "Chip41_WG5.txt",
+      "Chip41_WG6.txt",
+      "Chip41_WG7.txt",
+      "Chip42_WG1.txt",
+      "Chip42_WG2.txt",
+      "Chip42_WG3.txt",
+      "Chip42_WG4.txt",
+      "Chip42_WG5.txt",
+      "Chip42_WG6.txt",
+      "Chip42_WG7.txt",
+      "Chip43_WG1.txt",
+      "Chip43_WG2.txt",
+      "Chip43_WG3.txt",
+      "Chip43_WG4.txt",
+      "Chip43_WG5.txt",
+      "Chip43_WG6.txt",
+      "Chip43_WG7.txt",
+      "Chip44_WG1.txt",
+      "Chip44_WG2.txt",
+      "Chip44_WG3.txt",
+      "Chip44_WG4.txt",
+      "Chip44_WG5.txt",
+      "Chip44_WG6.txt",
+      "Chip44_WG7.txt",
+      "Chip47_WG1.txt",
+      "Chip47_WG2.txt",
+      "Chip47_WG3.txt",
+      "Chip47_WG4.txt",
+      "Chip47_WG5.txt",
+      "Chip47_WG6.txt",
+      "Chip47_WG7.txt",
+      "Chip48_WG1.txt",
+      "Chip48_WG2.txt",
+      "Chip48_WG3.txt",
+      "Chip48_WG4.txt",
+      "Chip48_WG5.txt",
+      "Chip48_WG6.txt",
+      "Chip48_WG7.txt",
+      "Chip49_WG1.txt",
+      "Chip49_WG2.txt",
+      "Chip49_WG3.txt",
+      "Chip49_WG4.txt",
+      "Chip49_WG5.txt",
+      "Chip49_WG6.txt",
+      "Chip49_WG7.txt",
+      "Chip52_WG1.txt",
+      "Chip52_WG2.txt",
+      "Chip52_WG3.txt",
+      "Chip52_WG4.txt",
+      "Chip52_WG5.txt",
+      "Chip52_WG6.txt",
+      "Chip52_WG7.txt",
+      "Chip53_WG1.txt",
+      "Chip53_WG2.txt",
+      "Chip53_WG3.txt",
+      "Chip53_WG4.txt",
+      "Chip53_WG5.txt",
+      "Chip53_WG6.txt",
+      "Chip53_WG7.txt",
+      "Chip54_WG1.txt",
+      "Chip54_WG2.txt",
+      "Chip54_WG3.txt",
+      "Chip54_WG4.txt",
+      "Chip54_WG5.txt",
+      "Chip54_WG6.txt",
+      "Chip54_WG7.txt"
+    ],
+    "readme": "MPW47_SOI220nmActive_Slot11_Step115_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/README.md",
+    "metadataFile": "MPW47_SOI220nmActive_Slot11_Step115_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/metadata.json",
+    "configFile": "MPW47_SOI220nmActive_Slot11_Step115_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/route-config.json",
+    "filenameManifest": "MPW47_SOI220nmActive_Slot11_Step115_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/filename-manifest.csv",
+    "routeConfig": {
+      "measurementType": "PropagationLoss",
+      "routes": [
+        {
+          "route": "WG1",
+          "lengthMm": 1
+        },
+        {
+          "route": "WG2",
+          "lengthMm": 4
+        },
+        {
+          "route": "WG3",
+          "lengthMm": 8
+        },
+        {
+          "route": "WG4",
+          "lengthMm": 12
+        },
+        {
+          "route": "WG5",
+          "lengthMm": 16
+        },
+        {
+          "route": "WG6",
+          "lengthMm": 20
+        },
+        {
+          "route": "WG7",
+          "lengthMm": 24
+        }
+      ]
+    },
+    "waveguideConfig": {
+      "propagationWaveguideCount": 7,
+      "propagationWaveguideStartMm": 1,
+      "propagationWaveguideIntervalMm": 3,
+      "propagationWaveguideManualMode": true,
+      "waveguideLengths": [
+        {
+          "index": 1,
+          "lengthMm": 1
+        },
+        {
+          "index": 2,
+          "lengthMm": 4
+        },
+        {
+          "index": 3,
+          "lengthMm": 8
+        },
+        {
+          "index": 4,
+          "lengthMm": 12
+        },
+        {
+          "index": 5,
+          "lengthMm": 16
+        },
+        {
+          "index": 6,
+          "lengthMm": 20
+        },
+        {
+          "index": 7,
+          "lengthMm": 24
+        }
+      ]
+    },
+    "analyticsSummary": {
+      "propagationAverage": 5.032507750213543,
+      "yield": 95.23809523809523,
+      "measuredChips": 42,
+      "computedAt": "2026-12-03T13:27:51.066Z"
+    },
+    "analyticsReview": {
+      "excludedChipIds": [
+        "Chip1",
+        "Chip2",
+        "Chip3",
+        "Chip4",
+        "Chip52",
+        "Chip54"
+      ],
+      "excludedWaveguideIdsByChip": {
+        "Chip3": [
+          "WG7",
+          "WG3",
+          "WG6",
+          "WG2"
+        ],
+        "Chip1": [
+          "WG5"
+        ],
+        "Chip2": [
+          "WG7"
+        ],
+        "Chip4": [
+          "WG5",
+          "WG4"
+        ],
+        "Chip7": [
+          "WG7"
+        ],
+        "Chip8": [
+          "WG7",
+          "WG3"
+        ],
+        "Chip9": [
+          "WG6",
+          "WG7"
+        ],
+        "Chip18": [
+          "WG7"
+        ],
+        "Chip19": [
+          "WG6",
+          "WG7"
+        ],
+        "Chip20": [
+          "WG1"
+        ],
+        "Chip21": [
+          "WG7"
+        ],
+        "Chip22": [
+          "WG2",
+          "WG7"
+        ],
+        "Chip23": [
+          "WG7"
+        ],
+        "Chip24": [
+          "WG6",
+          "WG7"
+        ],
+        "Chip25": [
+          "WG7",
+          "WG3"
+        ],
+        "Chip26": [
+          "WG4",
+          "WG7"
+        ],
+        "Chip27": [
+          "WG1",
+          "WG7"
+        ],
+        "Chip28": [
+          "WG6",
+          "WG7"
+        ],
+        "Chip29": [
+          "WG7",
+          "WG5"
+        ],
+        "Chip31": [
+          "WG7"
+        ],
+        "Chip32": [
+          "WG7"
+        ],
+        "Chip34": [
+          "WG7"
+        ],
+        "Chip36": [
+          "WG6"
+        ],
+        "Chip37": [
+          "WG7"
+        ],
+        "Chip38": [
+          "WG7",
+          "WG3",
+          "WG4"
+        ],
+        "Chip44": [
+          "WG7",
+          "WG5"
+        ],
+        "Chip47": [
+          "WG7",
+          "WG5"
+        ],
+        "Chip48": [
+          "WG6",
+          "WG7"
+        ],
+        "Chip49": [
+          "WG7"
+        ],
+        "Chip52": [
+          "WG3",
+          "WG6",
+          "WG7",
+          "WG2"
+        ],
+        "Chip53": [
+          "WG7"
+        ],
+        "Chip54": [
+          "WG2",
+          "WG5",
+          "WG7",
+          "WG4"
+        ]
+      },
+      "includedChipIds": [
+        "Chip7",
+        "Chip8",
+        "Chip9",
+        "Chip13",
+        "Chip14",
+        "Chip15",
+        "Chip18",
+        "Chip19",
+        "Chip20",
+        "Chip21",
+        "Chip22",
+        "Chip23",
+        "Chip24",
+        "Chip25",
+        "Chip26",
+        "Chip27",
+        "Chip28",
+        "Chip29",
+        "Chip30",
+        "Chip31",
+        "Chip32",
+        "Chip33",
+        "Chip34",
+        "Chip35",
+        "Chip36",
+        "Chip37",
+        "Chip38",
+        "Chip40",
+        "Chip41",
+        "Chip42",
+        "Chip43",
+        "Chip44",
+        "Chip47",
+        "Chip48",
+        "Chip49",
+        "Chip53"
+      ],
+      "totalChipCount": 42,
+      "selectedChipCount": 36,
+      "measuredChips": 42,
+      "fittedChips": 36,
+      "failedFits": 0,
+      "savedAt": "2026-12-03T13:27:14.236Z",
+      "propagationSettings": {
+        "propagationTargetWavelengthNm": 1550,
+        "propagationWindowNm": 5,
+        "propagationSpectralStepNm": 10,
+        "propagationMseThreshold": 0.5
+      }
+    },
+    "notes": "",
+    "source": "github-library",
+    "librarySchemaVersion": 1
+  },
+  {
     "id": "mpw47_dt_soi220nmactive_slot5_step58a_1550nm_te_strip_waveguide_propagationloss_autoalign",
     "label": "MPW47_DT_SOI220nmActive_Slot5_Step58A_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
     "projectName": "MPW47_DT",

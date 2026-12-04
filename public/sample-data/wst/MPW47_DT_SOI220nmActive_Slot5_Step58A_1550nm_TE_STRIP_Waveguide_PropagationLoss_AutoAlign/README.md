@@ -12,10 +12,10 @@ This folder contains GitHub-hosted measurement traces for MPW47_DT.
 - Waveguide type: Strip
 - Process step: Step58A
 - Step description: Not recorded
-- Test-team comments: Not recorded
+- Test-team comments: Higher propagation loss on the centre area.
 - Latest measurement acceptance and test-team comments: [metadata.json](metadata.json) (updated through the Published Dataset Editor)
 - Measurement date: 2026-11-26
-- Published date: 2026-11-26
+- Published date: 2026-12-04
 - Files: 217
 - Chips: Chip12, Chip13, Chip14, Chip15, Chip16, Chip19, Chip20, Chip21, Chip22, Chip23, Chip25, Chip26, Chip27, Chip28, Chip29, Chip30, Chip33, Chip34, Chip35, Chip36, Chip37, Chip40, Chip41, Chip42, Chip43, Chip44, Chip46, Chip47, Chip48, Chip49, Chip50
 - Waveguides: WG1, WG2, WG3, WG4, WG5, WG6, WG7

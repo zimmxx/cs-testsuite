@@ -1,7 +1,7 @@
 {
   "propagationWaveguideCount": 7,
-  "propagationWaveguideStartMm": 0,
-  "propagationWaveguideIntervalMm": 4,
+  "propagationWaveguideStartMm": 1,
+  "propagationWaveguideIntervalMm": 3,
   "propagationWaveguideManualMode": true,
   "waveguideLengths": [
     {

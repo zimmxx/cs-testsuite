@@ -1074,6 +1074,103 @@
     }
   },
   {
+    "id": "mpw47_soi220nmactive_slot9_step58a_1550nm_te_rib_waveguide_propagationloss_autoalign",
+    "datasetId": "mpw47_soi220nmactive_slot9_step58a_1550nm_te_rib_waveguide_propagationloss_autoalign",
+    "label": "MPW47_SOI220nmActive_Slot9_Step58A_1550nm_TE_RIB_Waveguide_PropagationLoss_AutoAlign",
+    "projectName": "MPW47",
+    "waferName": "SlotUndefined",
+    "selectedDate": "2026-12-09",
+    "folder": "sample-data/wst/MPW47_SOI220nmActive_Slot9_Step58A_1550nm_TE_RIB_Waveguide_PropagationLoss_AutoAlign",
+    "measurementType": "PropagationLoss",
+    "measurementMode": "Automated WST",
+    "mpw": "MPW47",
+    "slot": "Slot9",
+    "waveguideType": "Waveguide",
+    "platformId": "soi220nmactive",
+    "platformLabel": "SOI220nmActive",
+    "buildingBlockId": "rib_waveguide",
+    "buildingBlockLabel": "RIB_Waveguide",
+    "traceCount": 147,
+    "rowCount": 1911147,
+    "chipCount": 21,
+    "waveguideCount": 7,
+    "analyticsSummary": {
+      "propagationAverage": 3.0041726134392444,
+      "yield": 100,
+      "measuredChips": 21,
+      "computedAt": "2026-12-10T12:39:24.069Z"
+    },
+    "analyticsReview": {
+      "excludedChipIds": [],
+      "excludedWaveguideIdsByChip": {
+        "Chip37": [
+          "WG1"
+        ],
+        "Chip50": [
+          "WG4"
+        ],
+        "Chip59": [
+          "WG3"
+        ],
+        "Chip73": [
+          "WG2"
+        ],
+        "Chip79": [
+          "WG2"
+        ],
+        "Chip27": [
+          "WG2"
+        ],
+        "Chip53": [
+          "WG7",
+          "WG3",
+          "WG1"
+        ],
+        "Chip43": [
+          "WG7",
+          "WG2",
+          "WG5",
+          "WG4"
+        ]
+      },
+      "includedChipIds": [
+        "Chip12",
+        "Chip15",
+        "Chip24",
+        "Chip27",
+        "Chip35",
+        "Chip37",
+        "Chip40",
+        "Chip43",
+        "Chip50",
+        "Chip51",
+        "Chip53",
+        "Chip59",
+        "Chip63",
+        "Chip66",
+        "Chip67",
+        "Chip73",
+        "Chip76",
+        "Chip79",
+        "Chip81",
+        "Chip88",
+        "Chip91"
+      ],
+      "totalChipCount": 21,
+      "selectedChipCount": 21,
+      "measuredChips": 21,
+      "fittedChips": 21,
+      "failedFits": 0,
+      "savedAt": "2026-12-10T12:37:52.286Z",
+      "propagationSettings": {
+        "propagationTargetWavelengthNm": 1550,
+        "propagationWindowNm": 5,
+        "propagationSpectralStepNm": 10,
+        "propagationMseThreshold": 0.5
+      }
+    }
+  },
+  {
     "id": "mpw47_dt_soi220nmactive_slot7_step58a_1550nm_te_strip_waveguide_propagationloss_autoalign",
     "datasetId": "mpw47_dt_soi220nmactive_slot7_step58a_1550nm_te_strip_waveguide_propagationloss_autoalign",
     "label": "MPW47_DT_SOI220nmActive_Slot7_Step58A_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",

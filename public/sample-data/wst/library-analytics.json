@@ -195,6 +195,58 @@
     }
   },
   {
+    "id": "dev_sin_doe_sin200nm_slot11_step3_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "datasetId": "dev_sin_doe_sin200nm_slot11_step3_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "label": "DEV_SiN_DoE_SiN200nm_Slot11_Step3_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "projectName": "DEV_SiN_DoE",
+    "waferName": "SlotUndefined",
+    "selectedDate": "2026-12-07",
+    "folder": "sample-data/wst/DEV_SiN_DoE_SiN200nm_Slot11_Step3_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "measurementType": "PropagationLoss",
+    "measurementMode": "Automated WST",
+    "mpw": "DEV_SiN_DoE",
+    "slot": "Slot11",
+    "waveguideType": "Waveguide",
+    "platformId": "sin200nm",
+    "platformLabel": "SiN200nm",
+    "buildingBlockId": "strip_waveguide",
+    "buildingBlockLabel": "STRIP_Waveguide",
+    "traceCount": 12,
+    "rowCount": 156012,
+    "chipCount": 2,
+    "waveguideCount": 6,
+    "analyticsSummary": {
+      "propagationAverage": 0.4362882173994417,
+      "yield": 50,
+      "measuredChips": 2,
+      "computedAt": "2026-12-14T13:07:02.730Z"
+    },
+    "analyticsReview": {
+      "excludedChipIds": [
+        "Chip2",
+        "Chip16"
+      ],
+      "excludedWaveguideIdsByChip": {
+        "Chip16": [
+          "WG6"
+        ]
+      },
+      "includedChipIds": [],
+      "totalChipCount": 2,
+      "selectedChipCount": 2,
+      "measuredChips": 2,
+      "fittedChips": 0,
+      "failedFits": 0,
+      "savedAt": "2026-12-14T13:06:53.697Z",
+      "propagationSettings": {
+        "propagationTargetWavelengthNm": 1550,
+        "propagationWindowNm": 5,
+        "propagationSpectralStepNm": 10,
+        "propagationMseThreshold": 0.5
+      }
+    }
+  },
+  {
     "id": "dev_sin_doe_set1_sin300nm_slot1_step1_1550nm_te_strip_waveguide_propagationloss_autoalign",
     "datasetId": "dev_sin_doe_set1_sin300nm_slot1_step1_1550nm_te_strip_waveguide_propagationloss_autoalign",
     "label": "DEV_SiN_DoE_Set1_SiN300nm_Slot1_Step1_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",

@@ -10,7 +10,7 @@
   "mpwRun": "DEV_SiN_DoE",
   "slot": "Slot18",
   "processStep": "Step2",
-  "testTeamApproval": "Awaiting review",
+  "testTeamApproval": "Accepted",
   "stepDescription": "",
   "testTeamComments": "",
   "platform": "SiN200nm",
@@ -34,24 +34,24 @@
     "propagationAverage": 0.46643915621208887,
     "yield": 100,
     "measuredChips": 1,
-    "computedAt": "2026-12-15T11:20:41.659Z"
+    "computedAt": "2026-12-15T11:26:20.301Z"
   },
   "analyticsReview": {
-    "excludedChipIds": [],
+    "excludedChipIds": [
+      "Chip9"
+    ],
     "excludedWaveguideIdsByChip": {
       "Chip9": [
         "WG5"
       ]
     },
-    "includedChipIds": [
-      "Chip9"
-    ],
+    "includedChipIds": [],
     "totalChipCount": 1,
     "selectedChipCount": 1,
     "measuredChips": 1,
-    "fittedChips": 1,
+    "fittedChips": 0,
     "failedFits": 0,
-    "savedAt": "2026-12-15T11:17:39.790Z",
+    "savedAt": "2026-12-15T11:25:51.669Z",
     "propagationSettings": {
       "propagationTargetWavelengthNm": 1550,
       "propagationWindowNm": 5,

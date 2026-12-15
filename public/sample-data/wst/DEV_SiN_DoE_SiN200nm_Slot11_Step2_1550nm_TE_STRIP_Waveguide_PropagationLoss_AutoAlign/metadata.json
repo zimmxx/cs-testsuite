@@ -1,7 +1,7 @@
 {
   "schemaVersion": 4,
   "datasetId": "dev_sin_doe_sin200nm_slot11_step2_1550nm_te_strip_waveguide_propagationloss_autoalign",
-  "label": "DEV_SiN_DoE_SiN200nm_Slot11_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+  "label": "DEV_SiN_DoE_SiN300nm_Slot11_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
   "projectName": "DEV_SiN_DoE",
   "waferName": "SlotUndefined",
   "measurementDate": "2026-12-07",
@@ -165,7 +165,7 @@
   "metadataFile": "DEV_SiN_DoE_SiN200nm_Slot11_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/metadata.json",
   "configFile": "DEV_SiN_DoE_SiN200nm_Slot11_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/route-config.json",
   "namingOverrides": {
-    "label": "DEV_SiN_DoE_SiN200nm_Slot11_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "label": "DEV_SiN_DoE_SiN300nm_Slot11_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
     "projectName": "DEV_SiN_DoE",
     "slot": "Slot11",
     "processStep": "Step2",

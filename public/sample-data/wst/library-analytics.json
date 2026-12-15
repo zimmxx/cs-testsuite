@@ -147,59 +147,6 @@
     }
   },
   {
-    "id": "dev_sin_doe_sin200nm_slot11_step5_1550nm_te_strip_waveguide_propagationloss_autoalign",
-    "datasetId": "dev_sin_doe_sin200nm_slot11_step5_1550nm_te_strip_waveguide_propagationloss_autoalign",
-    "label": "DEV_SiN_DoE_SiN200nm_Slot11_Step5_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
-    "projectName": "DEV_SiN_DoE",
-    "waferName": "SlotUndefined",
-    "selectedDate": "2026-12-07",
-    "folder": "sample-data/wst/DEV_SiN_DoE_SiN200nm_Slot11_Step5_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
-    "measurementType": "PropagationLoss",
-    "measurementMode": "Automated WST",
-    "mpw": "DEV_SiN_DoE",
-    "slot": "Slot11",
-    "waveguideType": "Waveguide",
-    "platformId": "sin200nm",
-    "platformLabel": "SiN200nm",
-    "buildingBlockId": "strip_waveguide",
-    "buildingBlockLabel": "STRIP_Waveguide",
-    "traceCount": 12,
-    "rowCount": 156012,
-    "chipCount": 2,
-    "waveguideCount": 6,
-    "analyticsSummary": {
-      "propagationAverage": 0.40036797564459775,
-      "yield": 100,
-      "measuredChips": 2,
-      "computedAt": "2026-12-14T13:09:58.025Z"
-    },
-    "analyticsReview": {
-      "excludedChipIds": [],
-      "excludedWaveguideIdsByChip": {
-        "Chip2": [
-          "WG1",
-          "WG6"
-        ]
-      },
-      "includedChipIds": [
-        "Chip2",
-        "Chip16"
-      ],
-      "totalChipCount": 2,
-      "selectedChipCount": 2,
-      "measuredChips": 2,
-      "fittedChips": 2,
-      "failedFits": 0,
-      "savedAt": "2026-12-14T13:09:48.978Z",
-      "propagationSettings": {
-        "propagationTargetWavelengthNm": 1550,
-        "propagationWindowNm": 5,
-        "propagationSpectralStepNm": 10,
-        "propagationMseThreshold": 0.5
-      }
-    }
-  },
-  {
     "id": "dev_sin_doe_sin200nm_slot11_step1_1550nm_te_strip_waveguide_propagationloss_autoalign",
     "datasetId": "dev_sin_doe_sin200nm_slot11_step1_1550nm_te_strip_waveguide_propagationloss_autoalign",
     "label": "DEV_SiN_DoE_SiN200nm_Slot11_Step1_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
@@ -1109,6 +1056,59 @@
       "fittedChips": 1,
       "failedFits": 0,
       "savedAt": "2026-12-14T13:08:18.164Z",
+      "propagationSettings": {
+        "propagationTargetWavelengthNm": 1550,
+        "propagationWindowNm": 5,
+        "propagationSpectralStepNm": 10,
+        "propagationMseThreshold": 0.5
+      }
+    }
+  },
+  {
+    "id": "dev_sin_doe_sin200nm_slot11_step5_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "datasetId": "dev_sin_doe_sin200nm_slot11_step5_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "label": "DEV_SiN_DoE_SiN300nm_Slot11_Step5_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "projectName": "DEV_SiN_DoE",
+    "waferName": "SlotUndefined",
+    "selectedDate": "2026-12-07",
+    "folder": "sample-data/wst/DEV_SiN_DoE_SiN200nm_Slot11_Step5_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "measurementType": "PropagationLoss",
+    "measurementMode": "Automated WST",
+    "mpw": "DEV_SiN_DoE",
+    "slot": "Slot11",
+    "waveguideType": "Waveguide",
+    "platformId": "sin200nm",
+    "platformLabel": "SiN300nm",
+    "buildingBlockId": "strip_waveguide",
+    "buildingBlockLabel": "STRIP_Waveguide",
+    "traceCount": 12,
+    "rowCount": 156012,
+    "chipCount": 2,
+    "waveguideCount": 6,
+    "analyticsSummary": {
+      "propagationAverage": 0.40036797564459775,
+      "yield": 100,
+      "measuredChips": 2,
+      "computedAt": "2026-12-14T13:09:58.025Z"
+    },
+    "analyticsReview": {
+      "excludedChipIds": [],
+      "excludedWaveguideIdsByChip": {
+        "Chip2": [
+          "WG1",
+          "WG6"
+        ]
+      },
+      "includedChipIds": [
+        "Chip2",
+        "Chip16"
+      ],
+      "totalChipCount": 2,
+      "selectedChipCount": 2,
+      "measuredChips": 2,
+      "fittedChips": 2,
+      "failedFits": 0,
+      "savedAt": "2026-12-14T13:09:48.978Z",
       "propagationSettings": {
         "propagationTargetWavelengthNm": 1550,
         "propagationWindowNm": 5,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 4,
   "datasetId": "dev_sin_doe_sin200nm_slot18_step4_1550nm_te_strip_waveguide_propagationloss_autoalign",
-  "label": "DEV_SiN_DoE_SiN200nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+  "label": "DEV_SiN_DoE_SiN300nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
   "projectName": "DEV_SiN_DoE",
   "waferName": "SlotUndefined",
   "measurementDate": "2026-12-11",
@@ -13,14 +13,14 @@
   "testTeamApproval": "Accepted",
   "stepDescription": "",
   "testTeamComments": "",
-  "platform": "SiN200nm",
+  "platform": "SiN300nm",
   "platformId": "sin200nm",
   "buildingBlock": "STRIP_Waveguide",
   "buildingBlockId": "strip_waveguide",
   "measurementType": "PropagationLoss",
   "opticalMode": "1550nm_TE",
   "alignmentMode": "AutoAlign",
-  "pdkMonitorBuildingBlock": "SiN200nm_1550nm_TE_STRIP_Waveguide",
+  "pdkMonitorBuildingBlock": "SiN300nm_1550nm_TE_STRIP_Waveguide",
   "measurementMode": "Automated WST",
   "waveguideType": "Waveguide",
   "sourceType": "Automated WST trace set",
@@ -150,5 +150,20 @@
   },
   "legacyFolder": "sample-data/wst/DEV_SiN_DoE_SiN200nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
   "metadataFile": "DEV_SiN_DoE_SiN200nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/metadata.json",
-  "configFile": "DEV_SiN_DoE_SiN200nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/route-config.json"
+  "configFile": "DEV_SiN_DoE_SiN200nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/route-config.json",
+  "namingOverrides": {
+    "label": "DEV_SiN_DoE_SiN300nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "projectName": "DEV_SiN_DoE",
+    "slot": "Slot18",
+    "processStep": "Step4",
+    "testTeamApproval": "Accepted",
+    "stepDescription": "",
+    "testTeamComments": "",
+    "measurementDate": "2026-12-11",
+    "platformLabel": "SiN300nm",
+    "opticalMode": "1550nm_TE",
+    "buildingBlockLabel": "STRIP_Waveguide",
+    "measurementType": "PropagationLoss",
+    "alignmentMode": "AutoAlign"
+  }
 }

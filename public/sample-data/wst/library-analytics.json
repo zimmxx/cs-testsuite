@@ -1071,6 +1071,53 @@
     }
   },
   {
+    "id": "dev_sin_doe_sin200nm_slot18_step4_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "datasetId": "dev_sin_doe_sin200nm_slot18_step4_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "label": "DEV_SiN_DoE_SiN200nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "projectName": "DEV_SiN_DoE",
+    "waferName": "SlotUndefined",
+    "selectedDate": "2026-12-11",
+    "folder": "sample-data/wst/DEV_SiN_DoE_SiN200nm_Slot18_Step4_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "measurementType": "PropagationLoss",
+    "measurementMode": "Automated WST",
+    "mpw": "DEV_SiN_DoE",
+    "slot": "Slot18",
+    "waveguideType": "Waveguide",
+    "platformId": "sin200nm",
+    "platformLabel": "SiN200nm",
+    "buildingBlockId": "strip_waveguide",
+    "buildingBlockLabel": "STRIP_Waveguide",
+    "traceCount": 6,
+    "rowCount": 78006,
+    "chipCount": 1,
+    "waveguideCount": 6,
+    "analyticsSummary": {
+      "propagationAverage": 0.410940932647538,
+      "yield": 100,
+      "measuredChips": 1,
+      "computedAt": "2026-12-15T11:22:21.041Z"
+    },
+    "analyticsReview": {
+      "excludedChipIds": [],
+      "excludedWaveguideIdsByChip": {},
+      "includedChipIds": [
+        "Chip9"
+      ],
+      "totalChipCount": 1,
+      "selectedChipCount": 1,
+      "measuredChips": 1,
+      "fittedChips": 1,
+      "failedFits": 0,
+      "savedAt": "2026-12-15T11:14:38.282Z",
+      "propagationSettings": {
+        "propagationTargetWavelengthNm": 1550,
+        "propagationWindowNm": 5,
+        "propagationSpectralStepNm": 10,
+        "propagationMseThreshold": 0.5
+      }
+    }
+  },
+  {
     "id": "mpw13_sin300nm_slot11_step14_1550nm_te_strip_waveguide_propagationloss_operatoralign",
     "datasetId": "mpw13_sin300nm_slot11_step14_1550nm_te_strip_waveguide_propagationloss_operatoralign",
     "label": "MPW13_SiN300nm_Slot11_Step14_1550nm_TE_STRIP_Waveguide_PropagationLoss_OperatorAlign",

@@ -2842,16 +2842,16 @@
       ]
     },
     "analyticsSummary": {
-      "propagationAverage": 0.5080898837181393,
+      "propagationAverage": 0.5063589068772821,
       "yield": 100,
       "measuredChips": 1,
-      "computedAt": "2026-12-15T11:10:22.563Z"
+      "computedAt": "2026-12-15T11:20:31.605Z"
     },
     "analyticsReview": {
       "excludedChipIds": [],
       "excludedWaveguideIdsByChip": {
         "Chip9": [
-          "WG2"
+          "WG5"
         ]
       },
       "includedChipIds": [
@@ -2862,7 +2862,7 @@
       "measuredChips": 1,
       "fittedChips": 1,
       "failedFits": 0,
-      "savedAt": "2026-12-15T11:10:03.978Z",
+      "savedAt": "2026-12-15T11:20:13.831Z",
       "propagationSettings": {
         "propagationTargetWavelengthNm": 1550,
         "propagationWindowNm": 5,

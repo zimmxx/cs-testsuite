@@ -1,0 +1,29 @@
+{
+  "measurementType": "PropagationLoss",
+  "routes": [
+    {
+      "route": "WG1",
+      "lengthMm": 50
+    },
+    {
+      "route": "WG2",
+      "lengthMm": 100
+    },
+    {
+      "route": "WG3",
+      "lengthMm": 150
+    },
+    {
+      "route": "WG4",
+      "lengthMm": 200
+    },
+    {
+      "route": "WG5",
+      "lengthMm": 250
+    },
+    {
+      "route": "WG6",
+      "lengthMm": 300
+    }
+  ]
+}

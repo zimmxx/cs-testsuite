@@ -3441,7 +3441,7 @@
       "propagationAverage": 0.2370778045636657,
       "yield": 100,
       "measuredChips": 1,
-      "computedAt": "2026-12-15T15:46:07.852Z"
+      "computedAt": "2026-12-15T16:09:36.363Z"
     },
     "analyticsReview": {
       "excludedChipIds": [],
@@ -3454,7 +3454,7 @@
       "measuredChips": 1,
       "fittedChips": 1,
       "failedFits": 0,
-      "savedAt": "2026-12-15T15:46:07.852Z",
+      "savedAt": "2026-12-15T16:09:36.363Z",
       "propagationSettings": {
         "propagationTargetWavelengthNm": 1550,
         "propagationWindowNm": 5,

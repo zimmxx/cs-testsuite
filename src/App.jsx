@@ -1639,6 +1639,7 @@ function ChipSelectionTable({
               <th>Status</th>
               <th>Prop Loss</th>
               <th>MSE</th>
+              <th>R²</th>
               <th>Peak WL</th>
               <th>Insertion</th>
               <th>3 dB BW</th>
@@ -1654,6 +1655,7 @@ function ChipSelectionTable({
                 <td><span className={row.passMse ? "status-pill pass" : "status-pill fail"}>{row.passMse ? "PASS" : "FAIL"}</span></td>
                 <td>{row.lossDbPerCm !== null && row.lossDbPerCm !== undefined ? `${row.lossDbPerCm.toFixed(2)} dB/cm` : "--"}</td>
                 <td>{row.mse !== null && row.mse !== undefined ? row.mse.toFixed(4) : "--"}</td>
+                <td>{formatMetricNumber(row.rSquared, 4)}</td>
                 <td>{row.peakWavelengthNm !== null && row.peakWavelengthNm !== undefined ? `${row.peakWavelengthNm.toFixed(1)} nm` : "--"}</td>
                 <td>{row.insertionLossDb !== null && row.insertionLossDb !== undefined ? `${row.insertionLossDb.toFixed(2)} dB` : "--"}</td>
                 <td>{row.bandwidth3dBNm !== null && row.bandwidth3dBNm !== undefined ? `${row.bandwidth3dBNm.toFixed(1)} nm` : "--"}</td>
@@ -1754,6 +1756,7 @@ function MetricInspector({ metricKey, item, sourceMeta, insertionDeviceLabel = "
         <ResultKeyValue label="Propagation loss" value={formatMetric("propagation", item.lossDbPerCm ?? null)} />
         <ResultKeyValue label="Intercept" value={item.interceptDb !== null && item.interceptDb !== undefined ? `${item.interceptDb.toFixed(2)} dB` : "--"} />
         <ResultKeyValue label="MSE" value={item.mse !== null && item.mse !== undefined ? `${item.mse.toFixed(4)} dB²` : "--"} />
+        <ResultKeyValue label="R²" value={formatMetricNumber(item.rSquared, 4)} />
         <ResultKeyValue label="Wavelength band" value={`${sourceMeta.propagationTargetWavelengthNm - sourceMeta.propagationWindowNm} - ${sourceMeta.propagationTargetWavelengthNm + sourceMeta.propagationWindowNm} nm`} />
         <ResultKeyValue label="Fit points" value={String(item.samples?.length ?? 0)} />
       </aside>
@@ -2701,6 +2704,7 @@ export default function App() {
         passMse: item.passMse,
         lossDbPerCm: item.lossDbPerCm,
         mse: item.mse,
+        rSquared: item.rSquared,
         peakWavelengthNm: item.transmissionSummary?.peakWavelengthNm ?? null,
         insertionLossDb: item.transmissionSummary?.insertionLossDb ?? null,
         bandwidth3dBNm: item.transmissionSummary?.bandwidth3dBNm ?? null,

@@ -4587,25 +4587,26 @@
     "projectCode": "MPW13"
   },
   {
-    "schemaVersion": 4,
-    "datasetId": "mpw30_soi220nmpassive_slot13_step35_1550nm_te_rib_waveguide_propagationloss_autoalign",
     "id": "mpw30_soi220nmpassive_slot13_step35_1550nm_te_rib_waveguide_propagationloss_autoalign",
     "label": "MPW30_SOI220nmPassive_Slot13_Step35_1550nm_TE_RIB_Waveguide_PropagationLoss_AutoAlign",
     "projectName": "MPW30",
     "waferName": "Slot13",
     "selectedDate": "2024-04-16",
     "measurementDate": "2024-04-16",
-    "publishedDate": null,
+    "publishedDate": "2026-12-17",
     "folder": "sample-data/wst/MPW30_SOI220nmPassive_Slot13_Step35_1550nm_TE_RIB_Waveguide_PropagationLoss_AutoAlign",
     "sourceType": "Automated WST trace set",
-    "measurementMode": "AutoAlign",
+    "measurementMode": "Automated WST",
     "measurementType": "PropagationLoss",
     "opticalMode": "1550nm_TE",
     "alignmentMode": "AutoAlign",
     "mpw": "MPW30",
     "slot": "Slot13",
     "processStep": "Step35",
-    "waveguideType": "RibWaveguide",
+    "testTeamApproval": "Awaiting review",
+    "stepDescription": "",
+    "testTeamComments": "",
+    "waveguideType": "Waveguide",
     "platformId": "soi220nmpassive",
     "platformLabel": "SOI220nmPassive",
     "buildingBlockId": "rib_waveguide",
@@ -4685,25 +4686,92 @@
     "filenameManifest": "MPW30_SOI220nmPassive_Slot13_Step35_1550nm_TE_RIB_Waveguide_PropagationLoss_AutoAlign/filename-manifest.csv",
     "routeConfig": {
       "measurementType": "PropagationLoss",
-      "routes": []
+      "routes": [
+        {
+          "route": "WG1",
+          "lengthMm": 0
+        },
+        {
+          "route": "WG2",
+          "lengthMm": 4
+        },
+        {
+          "route": "WG3",
+          "lengthMm": 8
+        },
+        {
+          "route": "WG4",
+          "lengthMm": 12
+        },
+        {
+          "route": "WG5",
+          "lengthMm": 16
+        },
+        {
+          "route": "WG6",
+          "lengthMm": 20
+        }
+      ]
     },
-    "waveguideConfig": {},
+    "waveguideConfig": {
+      "propagationWaveguideCount": 6,
+      "propagationWaveguideStartMm": 0,
+      "propagationWaveguideIntervalMm": 4,
+      "propagationWaveguideManualMode": false,
+      "waveguideLengths": [
+        {
+          "index": 1,
+          "lengthMm": 0
+        },
+        {
+          "index": 2,
+          "lengthMm": 4
+        },
+        {
+          "index": 3,
+          "lengthMm": 8
+        },
+        {
+          "index": 4,
+          "lengthMm": 12
+        },
+        {
+          "index": 5,
+          "lengthMm": 16
+        },
+        {
+          "index": 6,
+          "lengthMm": 20
+        }
+      ]
+    },
     "analyticsSummary": {
-      "propagationAverage": 2.546337550295,
+      "propagationAverage": 2.546337550294839,
       "yield": 90,
       "measuredChips": 10,
-      "computedAt": "2026-08-19T11:45:19.9880431Z"
+      "computedAt": "2026-12-17T12:48:53.503Z"
     },
     "analyticsReview": {
-      "excludedChipIds": [],
+      "excludedChipIds": [
+        "Chip11",
+        "Chip12",
+        "Chip13",
+        "Chip14",
+        "Chip35",
+        "Chip36",
+        "Chip37",
+        "Chip38",
+        "Chip39",
+        "Chip40"
+      ],
       "excludedWaveguideIdsByChip": {},
       "includedChipIds": [],
       "totalChipCount": 10,
       "selectedChipCount": 10,
       "measuredChips": 10,
-      "fittedChips": 9,
-      "failedFits": 1,
-      "savedAt": "2026-08-19T11:27:59.521Z",
+      "fittedChips": 0,
+      "failedFits": 0,
+      "savedAt": "2026-12-17T12:48:00.542Z",
       "propagationSettings": {
         "propagationTargetWavelengthNm": 1550,
         "propagationWindowNm": 5,
@@ -4713,13 +4781,7 @@
     },
     "notes": "",
     "source": "github-library",
-    "librarySchemaVersion": 2,
-    "traceFolder": "sample-data/wst/MPW30_SOI220nmPassive_Slot13_Step35_1550nm_TE_RIB_Waveguide_PropagationLoss_AutoAlign",
-    "waveguideFamily": "RIB",
-    "projectDisplayName": "MPW30",
-    "waferDisplayName": "Slot13",
-    "platformDisplayName": "",
-    "projectCode": "MPW30"
+    "librarySchemaVersion": 1
   },
   {
     "schemaVersion": 4,

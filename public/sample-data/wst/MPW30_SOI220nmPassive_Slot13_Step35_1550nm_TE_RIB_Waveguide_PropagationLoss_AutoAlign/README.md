@@ -1,38 +1,34 @@
 # MPW30_SOI220nmPassive_Slot13_Step35_1550nm_TE_RIB_Waveguide_PropagationLoss_AutoAlign
-
-This folder contains measurement traces for MPW30.
-
+This folder contains GitHub-hosted measurement traces for MPW30.
 ## Dataset Summary
 - Project: MPW30
-- Slot: Slot13
+- Wafer: Slot13
 - Platform: SOI220nmPassive
-- Process step: Step35
-- Optical mode: 1550nm_TE
 - Building block: RIB_Waveguide
 - PDKMonitor building block: SOI220nm_1550nm_TE_RIB_Waveguide
-- Measurement type: PropagationLoss
+- Optical mode: 1550nm_TE
 - Alignment mode: AutoAlign
+- Measurement type: PropagationLoss
+- Waveguide type: Rib
+- Process step: Step35
+- Step description: Not recorded
+- Test-team comments: Not recorded
+- Latest measurement acceptance and test-team comments: [metadata.json](metadata.json) (updated through the Published Dataset Editor)
 - Measurement date: 2024-04-16
-- Published date: Pending publication
-- Publisher: CORNERSTONE
-- License: Pending decision
-- Trace files: 60
+- Published date: 2026-12-17
+- Files: 60
 - Chips: Chip11, Chip12, Chip13, Chip14, Chip35, Chip36, Chip37, Chip38, Chip39, Chip40
-- Routes: WG1, WG2, WG3, WG4, WG5, WG6
-- Normalized rows: 480060
-- Wavelength span: 1529.659 nm to 1609.702 nm
+- Waveguides: WG1, WG2, WG3, WG4, WG5, WG6
 - Metadata: metadata.json
-- Route configuration: route-config.json
-- Legacy-compatible waveguide configuration: waveguide-config.json
-- Filename mapping and checksums: filename-manifest.csv
-
-## Trace Filename and Format
-Each trace is named `Chip#_WG#.txt`. The dataset identity is carried by the enclosing folder and `metadata.json`.
-
-Every trace is preserved byte-for-byte from its source file. The files are headerless, tab-delimited, two-column text traces:
+- Route config: route-config.json
+- Filename manifest: filename-manifest.csv
+- Publisher: CORNERSTONE
+- License: Pending
+- Normalized rows: 480060
+- Wavelength span: 1529.627 nm to 1609.704 nm
+## Filename Pattern
+Each trace uses `Chip#_WG#.txt`. The filename manifest maps every original filename to its published trace filename and SHA-256 checksum.
+Each trace is a headerless, tab-delimited, two-column text file:
 1. wavelength in nm
 2. optical power in W
-
-The filename manifest records the original filename, short trace filename, chip, route, and SHA-256 checksum.
-
-This staged dataset has not yet been published to GitHub or PDKMonitor.
+This folder was prepared for the Wafer Post-Processing Suite GitHub measurement-data library.

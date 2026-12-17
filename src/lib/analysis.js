@@ -268,6 +268,12 @@ export function createPropagationAnalyzer(normalizedRows, options = {}) {
       });
       const transmissionSummary = previous ? previous.transmissionSummary : summarizeTransmission(transmissionSeries);
       const mse = fit?.mse ?? null;
+      let rSquared = null;
+      if (fit && windowedSamples.some((row) => row.transmission_db !== windowedSamples[0].transmission_db)) {
+        const meanLoss = average(windowedSamples.map((row) => row.transmission_db));
+        const lossVariance = average(windowedSamples.map((row) => (row.transmission_db - meanLoss) ** 2));
+        if (lossVariance > 0) rSquared = 1 - mse / lossVariance;
+      }
       const passMse = mse === null ? false : mse <= mseThreshold;
 
       const result = {
@@ -279,6 +285,7 @@ export function createPropagationAnalyzer(normalizedRows, options = {}) {
         lossDbPerCm: windowAverage ?? (fit ? fit.slope * 10 : null),
         interceptDb: fit?.intercept ?? null,
         mse,
+        rSquared,
         passMse,
         fit,
         samples: windowedSamples,

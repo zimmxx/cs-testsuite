@@ -74,6 +74,7 @@ test('too few included lengths leaves chip available for recovery and contribute
     const result = computePropagationLoss(waveguideReviewRows(), { excludedWaveguideIdsByChip: { Chip1: excluded } });
     const chip = result.byChip.find(item => item.chipId === 'Chip1');
     assert.equal(chip.fit, null);
+    assert.equal(chip.rSquared, null);
     assert.equal(chip.lossDbPerCm, null);
     assert.equal(chip.passMse, false);
     assert.equal(chip.transmissionSeries.length, 4);
@@ -91,6 +92,8 @@ test('interactive waveguide edits reuse other chip fits and retain the selected 
 
   assert.deepEqual(edited, computePropagationLoss(rows, { excludedWaveguideIdsByChip: exclusions }));
   assert.equal(edited.byChip[1], before.byChip[1]);
+  assert.ok(before.byChip[0].rSquared < 1);
+  assert.ok(Math.abs(edited.byChip[0].rSquared - 1) < 1e-10);
   assert.equal(edited.byChip[0].transmissionSeries[2].points, before.byChip[0].transmissionSeries[2].points);
   assert.equal(edited.validByChip.length, 1);
   assert.deepEqual(analyze(), before);

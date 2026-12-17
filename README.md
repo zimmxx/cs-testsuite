@@ -182,6 +182,12 @@ On push to `main`, GitHub Actions:
 - [App Development Screenshots](Screenshot%20-%20App%20Development/README.md)
 - [CORNERSTONE Presentation](docs/CORNERSTONE_Wafer_Post-Processing_Suite_Overview_v0.5.0.pptx)
 
+## License
+
+The original `cs-testsuite` application source code is available under the [MIT License](LICENSE). Third-party code retains its own license and notices.
+
+The MIT license applies to software only. It excludes wafer measurement datasets from CORNERSTONE MPW projects, including raw traces, processed results and dataset metadata. It also excludes CORNERSTONE logos, trademarks and other brand assets. Any permission to reuse those materials is handled separately.
+
 ## Brand Asset
 
 The application uses [`public/assets/CORNERSTONE_Logo.png`](public/assets/CORNERSTONE_Logo.png). Keep this file in the repository so local development and GitHub Pages use the same approved logo.

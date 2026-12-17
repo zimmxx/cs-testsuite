@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, server: { middlewareMode: true }, appType: 'custom' });
 after(() => server.close());
 const { normalizeDatasetAnalyticsReview, normalizeDatasetAnalyticsSummary } = await server.ssrLoadModule('/src/lib/githubLibrary.js');
-const { computePropagationLoss, createPropagationAnalyzer } = await server.ssrLoadModule('/src/lib/analysis.js');
+const { computePropagationLoss, createPropagationAnalyzer, computeInsertionLoss, computeHeaterEfficiency } = await server.ssrLoadModule('/src/lib/analysis.js');
 const { readNamedTextRows, buildNormalizedRows } = await server.ssrLoadModule('/src/lib/parsers.js');
 const reviewHelpers = await server.ssrLoadModule('/src/lib/datasetReview.js');
 const libraryHelpers = await server.ssrLoadModule('/src/lib/githubLibrary.js');
@@ -220,6 +220,99 @@ test('published approval and current review updates do not upload measurement tr
     assert.deepEqual(result.manifestV2[0].files, dataset.files);
     assert.equal(github.refUpdates.length, 1);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('wafer layouts follow the dataset and preserve explicit overrides', async () => {
+  const { datasetWaferTemplate, getWaferTemplateLayout } = await server.ssrLoadModule('/src/lib/waferTemplates.js');
+  const dt = datasetWaferTemplate({ projectName: 'MPW47_DT' });
+  assert.equal(dt.waferTemplateName, 'MPW47_DT_Wafer_v1');
+  assert.equal(getWaferTemplateLayout(dt.waferTemplateId).length, 55);
+  const standard = datasetWaferTemplate({ projectName: 'MPW47_DTU' });
+  assert.equal(standard.waferTemplateName, 'StandardWaferMPW_v1');
+  assert.equal(getWaferTemplateLayout(standard.waferTemplateId).length, 101);
+  assert.deepEqual(datasetWaferTemplate({ projectName: 'MPW47_DT' }, { waferTemplate: standard }), standard);
+  assert.deepEqual(datasetWaferTemplate({ waferTemplateId: dt.waferTemplateId }), dt);
+  const custom = { waferTemplateId: 'test-layout', waferTemplateName: 'Custom', waferTemplateNotchOrientation: 'north',
+    waferTemplateLayout: getWaferTemplateLayout(dt.waferTemplateId) };
+  assert.deepEqual(datasetWaferTemplate({ sourceMeta: custom }), custom);
+  const [chip] = buildNormalizedRows([{ __normalized: true, chip_id: 'Chip12' }], {}, dt);
+  assert.deepEqual([chip.die_x, chip.die_y], [2, 7]);
+});
+
+test('insertion-only CSV columns produce device metrics', () => {
+  const rows = [1549, 1550, 1551].map((nm) => ({ chip: 'Chip12', nm, il: nm === 1550 ? 2 : 3 }));
+  const normalized = buildNormalizedRows(rows, { chip_id: 'chip', wavelength_nm: 'nm', insertion_loss_db: 'il' },
+    { defaultMetricFamily: 'insertion', measurementType: 'InsertionLoss' });
+  assert.equal(computeInsertionLoss(normalized).byBlock[0].insertionLossDb, 2);
+});
+
+test('advanced snapshot filters agree with storage routing and preserve legacy optical entries', () => {
+  const { snapshotFamily, snapshotFolder, SNAPSHOT_ANALYSES } = libraryHelpers;
+  assert.deepEqual(SNAPSHOT_ANALYSES.map(({ type }) => snapshotFolder(type)), [
+    'sample-data/wst', 'sample-data/wst-insertion', 'sample-data/wst-heater', 'sample-data/wst-electrical'
+  ]);
+  for (const { type } of SNAPSHOT_ANALYSES) {
+    assert.equal(snapshotFamily({ display: { measurementType: type } }), type);
+    assert.equal(snapshotFamily({ measurementType: type }), type);
+  }
+  assert.equal(snapshotFamily({ measurementType: 'InsertionLoss', folder: 'sample-data/wst/legacy' }), 'InsertionLoss');
+  assert.equal(snapshotFamily({ measurementType: 'InsertionLossCutback' }), 'PropagationLoss');
+  assert.equal(snapshotFamily({ sourceMeta: { measurementType: 'ElectricalIV' } }), 'ElectricalIV');
+});
+
+test('device packages publish atomically and reload measurements, settings and wafer layouts', async () => {
+  const { createElectricalProject, parseElectricalFile, readElectricalProject } = await server.ssrLoadModule('/src/lib/electricalAnalysis.js');
+  const trace = parseElectricalFile('MPW47_DT_Slot5_Chip12_D1.txt', '0 0\n1 0.01\n2 0.02');
+  const { files, ...electricalProject } = createElectricalProject([trace], { throughOrigin: true }, {}, 'test');
+  const input = [
+    ['ElectricalIV', 'electrical', files, { electricalProject }],
+    ['HeaterEfficiency', 'heater', [{ __normalized: true, metric_family: 'heater', chip_id: 'Chip12',
+      pi_power_mw: 16, heater_trace_series: [{ points: [{ wavelengthNm: 1550, lossDb: 2 }] }] }], { heaterPeakProminenceDb: 3 }],
+    ['InsertionLoss', 'insertion', Array.from({ length: 5001 }, (_, index) => ({
+      __normalized: true, metric_family: 'insertion', chip_id: 'Chip12', source_name: 'Ring.txt',
+      block_name: 'Ring_R10', wavelength_nm: 1500 + index / 100, loss_db: 1 + index / 1000
+    })), { launchPowerDbm: 10 }]
+  ];
+  for (const [measurementType, family, rawRows, settings] of input) {
+    const namingOverrides = {
+      projectName: 'MPW47_DT', slot: 'Slot5', processStep: 'Step58A', platformLabel: 'SOI220nmActive',
+      measurementDate: '2026-09-03', measurementType, buildingBlockLabel: 'Device_1',
+      ...(family === 'electrical' ? {} : { opticalMode: '1550nm_TE', alignmentMode: 'OperatorAlign' })
+    };
+    const packageData = libraryHelpers.buildGithubDatasetPackage({
+      rawRows, namingOverrides, sourceMeta: { ...settings, measurementType }
+    });
+    const originalFetch = globalThis.fetch;
+    const github = mockCatalogueGithub({ states: { initial: { legacy: [], v2: [] } } });
+    globalThis.fetch = github.fetch;
+    try {
+      const result = await libraryHelpers.publishDatasetPackageToGithub({ ...githubCatalogueConfig, packageData });
+      assert.equal(github.refUpdates.length, 1);
+      const entry = result.manifestV2[0];
+      assert.ok(entry.folder.startsWith(`sample-data/wst-${family}/`));
+      assert.equal(libraryHelpers.snapshotFamily(entry), measurementType);
+      assert.ok(entry.folder.startsWith(libraryHelpers.snapshotFolder(measurementType) + '/'));
+      const writes = github.trees.flatMap(tree => tree.tree);
+      const read = name => JSON.parse(writes.find(file => file.path === `public/${entry.folder}/${name}`).content);
+      const metadata = read('metadata.json');
+      const restored = libraryHelpers.restoreDeviceBundle(entry, metadata, entry.files.map(read));
+      assert.deepEqual(restored.rows, rawRows);
+      assert.equal(restored.sourceMeta.waferTemplateName, 'MPW47_DT_Wafer_v1');
+      assert.deepEqual(metadata.settings, settings);
+      if (family !== 'electrical') {
+        const analyze = family === 'heater' ? computeHeaterEfficiency : computeInsertionLoss;
+        const original = buildNormalizedRows(rawRows, {}, { ...settings, measurementType, ...metadata.waferTemplate });
+        const reloaded = buildNormalizedRows(restored.rows, restored.columnMap, restored.sourceMeta);
+        assert.deepEqual(analyze(reloaded), analyze(original));
+        assert.equal(reloaded[0].die_x, 2);
+      }
+      assert.throws(() => libraryHelpers.restoreDeviceBundle(entry, metadata, []));
+      if (family === 'electrical') {
+        const project = libraryHelpers.electricalSnapshotProject(restored.rows, restored.sourceMeta);
+        assert.equal(readElectricalProject(project).settings.throughOrigin, true);
+      }
+    } finally { globalThis.fetch = originalFetch; }
+  }
 });
 
 function cataloguePackage() {

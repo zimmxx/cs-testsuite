@@ -121,7 +121,8 @@ for (const [fileName, entries] of Object.entries(indexes)) {
   const ids = entries.map((entry) => String(entry.id || entry.datasetId || "")).filter(Boolean);
   indexIds[fileName] = new Set(ids);
   if (ids.length !== new Set(ids).size) record("error", "library", "index-unique-ids", `${fileName} contains duplicate IDs`);
-  if (entries.length !== datasetFolders.length) record("error", "library", "index-count", `${fileName}: ${entries.length} entries for ${datasetFolders.length} folders`);
+  const wstEntries = entries.filter((entry) => !/^sample-data\/wst-(insertion|heater|electrical)\//.test(entry.folder));
+  if (wstEntries.length !== datasetFolders.length) record("error", "library", "index-count", `${fileName}: ${wstEntries.length} entries for ${datasetFolders.length} folders`);
 }
 
 const datasetSummaries = [];

@@ -2,6 +2,10 @@
 
 This guide defines the recommended naming convention for measurement datasets, converted trace files, and GitHub library folders used by the Wafer Post-Processing Suite.
 
+## Advanced snapshot storage in v0.10.0
+
+The [advanced snapshot guide](releases/v0.10.0/FEATURES.md) lists the folder and file format for each analysis. New device datasets use ordered JSON parts instead of waveguide trace filenames. Custom device labels may contain letters and digits separated by underscores, such as `Ring_R10`. Electrical I–V folder names omit optical mode and alignment. Existing catalogue paths remain valid.
+
 ## Why This Standard Exists
 
 A consistent naming pattern makes it much easier to:

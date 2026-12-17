@@ -44,9 +44,10 @@ function joinedDatasetText(dataset = {}) {
 }
 
 function detectProjectCode(dataset = {}) {
-  const existing = compactIdentifier(dataset.mpw || dataset.display?.mpw || dataset.projectName || "");
+  const existing = compactIdentifier(dataset.namingOverrides?.projectName || dataset.projectName || dataset.display?.projectName || dataset.mpw || dataset.display?.mpw || "");
   if (/^(MPW|BSPK|DEV)[A-Z0-9_-]+$/i.test(existing)) return existing.toUpperCase();
   const joined = joinedDatasetText(dataset);
+  if (/(?:^|[^A-Z0-9])MPW47[_ -]DT(?=$|[^A-Z0-9])/i.test(joined)) return "MPW47_DT";
   const match = joined.match(/\b((?:MPW|BSPK|DEV)(?:\s*[_-]?\s*[A-Z0-9]+)+)\b/i);
   return match ? compactIdentifier(match[1]).replace(/-/g, "_").toUpperCase() : "MPWUNDEFINED";
 }
@@ -87,6 +88,9 @@ function detectMeasurementMode(dataset = {}) {
 
 function detectMeasurementType(dataset = {}) {
   const existing = compactIdentifier(dataset.measurementType || dataset.display?.measurementType || dataset.metricFamily || "");
+  if (/^ElectricalIV$/i.test(existing)) return "ElectricalIV";
+  if (/^InsertionLossCutback$/i.test(existing)) return "InsertionLossCutback";
+  if (/^CouplingLoss$/i.test(existing)) return "CouplingLoss";
   if (/^PropagationLoss$/i.test(existing)) return "PropagationLoss";
   if (/^InsertionLoss$/i.test(existing)) return "InsertionLoss";
   if (/^HeaterEfficiency$/i.test(existing)) return "HeaterEfficiency";

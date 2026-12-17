@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useImperativeHandle, useEffect, useMemo, useRef, useState } from "react";
 import { PlotlyFigure } from "./InteractivePlots";
 import ElectricalDeviceTable from "./ElectricalDeviceTable";
 import { getWaferTemplateLayout } from "../lib/waferTemplates";
@@ -61,7 +61,7 @@ function ElectricalPlot({ title, traces, field, yTitle, selectedKey, showFit = f
   </article>;
 }
 
-export default function ElectricalAnalysisPanel({ active, waferTemplate, waferTemplates, onTemplateChange, renderWaferMap, loadSaved, saveSaved }) {
+export default function ElectricalAnalysisPanel({ active, waferTemplate, waferTemplates, onTemplateChange, renderWaferMap, loadSaved, saveSaved, datasetProject, onAvailabilityChange, snapshotRef, onPrepareSnapshot }) {
   const [traces, setTraces] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [selection, setSelection] = useState({ runId: "", chipId: "", deviceId: "" });
@@ -93,12 +93,20 @@ export default function ElectricalAnalysisPanel({ active, waferTemplate, waferTe
   }
   useEffect(() => {
     let cancelled = false;
+    if (datasetProject) {
+      restore(datasetProject);
+      setFilters({ search: "", deviceId: "all", review: "all" });
+      setTablePage(0);
+      setBusy(false);
+      setStatus("Loaded electrical dataset with saved fit settings.");
+      return;
+    }
     loadSaved().then((saved) => {
       if (!cancelled && saved) { restore(saved); setStatus("Restored your locally saved electrical workspace."); }
     }).catch((error) => { if (!cancelled) setStatus(`Saved workspace could not be restored: ${error.message}`); })
       .finally(() => { if (!cancelled) setBusy(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [datasetProject]);
 
   const analyses = useMemo(() => traces.map((trace) => analyzeElectricalTrace(trace, fitOverrides[trace.key] || settings)), [traces, settings, fitOverrides]);
   const runs = useMemo(() => [...new Set(traces.map((trace) => trace.runId))].sort(natural), [traces]);
@@ -136,6 +144,16 @@ export default function ElectricalAnalysisPanel({ active, waferTemplate, waferTe
     });
   }, [runAnalyses, selected?.deviceId, layout, mapMetric]);
   const unmapped = chips.filter((id) => !layout.some((slot) => slot.chipId === id));
+  useEffect(() => {
+    onAvailabilityChange?.(!busy && traces.length > 0);
+  }, [busy, traces.length, onAvailabilityChange]);
+  useImperativeHandle(snapshotRef, () => ({
+    prepare() {
+      if (busy || !traces.length) return false;
+      onPrepareSnapshot(project(), traces);
+      return true;
+    }
+  }));
   const project = () => createElectricalProject(traces, settings, { runId, chipId, deviceId: selected?.deviceId || "" }, notes, { view, fitOverrides });
 
   async function upload(event) {
@@ -188,6 +206,7 @@ export default function ElectricalAnalysisPanel({ active, waferTemplate, waferTe
       <p className="electrical-status" role="status">{busy ? "Reading electrical workspace…" : status}</p>
       <div className="library-action-row electrical-actions">
         <button type="button" className="secondary-action" disabled={!traces.length || busy} onClick={saveLocal}>Save electrical workspace locally</button>
+        <button type="button" disabled={busy || !traces.length} onClick={() => onPrepareSnapshot(project(), traces)}>Prepare dataset snapshot</button>
         <button type="button" className="ghost-action" disabled={!traces.length} onClick={() => download(JSON.stringify(project(), null, 2), "electrical-project.json", "application/json")}>Export project JSON</button>
         <button type="button" className="ghost-action" disabled={busy} onClick={() => projectRef.current?.click()}>Import project JSON</button>
         <button type="button" className="ghost-action" disabled={!traces.length || busy} onClick={() => { setTraces([]); setSelection({}); setStatus("Imported electrical data cleared. Your saved local copy is unchanged."); }}>Clear electrical data</button>

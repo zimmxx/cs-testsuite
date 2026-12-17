@@ -1,5 +1,5 @@
-const DEFAULT_WAFER_TEMPLATE_ID = "wafer-undefined-chip-size";
-const DEFAULT_WAFER_TEMPLATE_NAME = "Wafer-Undefined Chip Size";
+const DEFAULT_WAFER_TEMPLATE_ID = "standard-wafer-mpw-v1";
+const DEFAULT_WAFER_TEMPLATE_NAME = "StandardWaferMPW_v1";
 export const MPW47_DT_WAFER_TEMPLATE_ID = "mpw47-dt-wafer-v1";
 
 const BOTTOM_NOTCH_101_TEMPLATE = `
@@ -176,7 +176,7 @@ const standardTemplate = {
 
 const BUILT_IN_TEMPLATES = [
   standardTemplate,
-  { ...standardTemplate, id: "standard-wafer-mpw-v1", name: "StandardWaferMPW_v1" },
+
   {
     id: MPW47_DT_WAFER_TEMPLATE_ID,
     name: "MPW47_DT_Wafer_v1",
@@ -350,10 +350,29 @@ export function defaultWaferTemplateId() {
   return DEFAULT_WAFER_TEMPLATE_ID;
 }
 
+export function datasetWaferTemplate(dataset = {}, metadata = {}) {
+  const saved = metadata.waferTemplate || dataset.waferTemplate ||
+    (metadata.waferTemplateId ? metadata : dataset.waferTemplateId ? dataset : dataset.sourceMeta || {});
+  const id = saved.waferTemplateId || saved.id;
+  const project = dataset.namingOverrides?.projectName || metadata.projectName || dataset.projectName || dataset.mpw || dataset.label || "";
+  const automaticId = /^MPW47[_ -]DT(?:$|[_ -])/i.test(project) ? MPW47_DT_WAFER_TEMPLATE_ID : DEFAULT_WAFER_TEMPLATE_ID;
+  const builtIn = BUILT_IN_TEMPLATES.find((item) => item.id === id || item.name === id);
+  const layout = saved.waferTemplateLayout || saved.layout;
+  const custom = !builtIn && Array.isArray(layout) && layout.length && id !== "wafer-undefined-chip-size";
+  const template = builtIn || resolveTemplateRecord(automaticId);
+  return {
+    waferTemplateId: custom ? id || "dataset-template" : template.id,
+    waferTemplateName: custom ? saved.waferTemplateName || saved.name || "Dataset template" : template.name,
+    waferTemplateLayout: custom ? normalizeLayout(layout) : null,
+    waferTemplateNotchOrientation: custom ? saved.waferTemplateNotchOrientation || saved.notchOrientation || "south" : template.notchOrientation
+  };
+}
+
 export function waferTemplateForNewMeasurement(sourceMeta, defaultTemplateId, replacingMeasurement) {
-  if (!replacingMeasurement || sourceMeta.waferTemplateId !== MPW47_DT_WAFER_TEMPLATE_ID) return sourceMeta;
+  if (!replacingMeasurement) return sourceMeta;
   return {
     ...sourceMeta,
+    waferTemplateExplicit: false,
     waferTemplateId: defaultTemplateId,
     waferTemplateLayout: null,
     waferTemplateName: "",

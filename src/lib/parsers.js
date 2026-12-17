@@ -469,7 +469,7 @@ export function buildNormalizedRows(rows, mapping, sourceMeta) {
       normalized.loss_db = normalized.launch_power_dbm - normalized.optical_power_dbm;
     }
 
-    return normalized;
+    return applyInsertionTraceMetadata(normalized, sourceMeta);
   });
 }
 

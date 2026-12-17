@@ -3536,6 +3536,146 @@
   },
   {
     "schemaVersion": 4,
+    "datasetId": "dev_sin_doe_sin300nm_slot14_step2_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "id": "dev_sin_doe_sin300nm_slot14_step2_1550nm_te_strip_waveguide_propagationloss_autoalign",
+    "label": "DEV_SiN_DoE_SiN300nm_Slot14_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "projectName": "DEV_SiN_DoE",
+    "waferName": "SlotUndefined",
+    "selectedDate": "2026-12-16",
+    "measurementDate": "2026-12-16",
+    "publishedDate": "2026-12-17",
+    "folder": "sample-data/wst/DEV_SiN_DoE_SiN300nm_Slot14_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "traceFolder": "sample-data/wst/DEV_SiN_DoE_SiN300nm_Slot14_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign",
+    "sourceType": "Automated WST trace set",
+    "measurementMode": "Automated WST",
+    "measurementType": "PropagationLoss",
+    "opticalMode": "1550nm_TE",
+    "alignmentMode": "AutoAlign",
+    "mpw": "DEV_SiN_DoE",
+    "slot": "Slot14",
+    "processStep": "Step2",
+    "testTeamApproval": "Awaiting review",
+    "stepDescription": "",
+    "testTeamComments": "",
+    "waveguideType": "Waveguide",
+    "waveguideFamily": "Waveguide",
+    "platformId": "sin300nm",
+    "platformLabel": "SiN300nm",
+    "buildingBlockId": "strip_waveguide",
+    "buildingBlockLabel": "STRIP_Waveguide",
+    "pdkMonitorBuildingBlock": "SiN300nm_1550nm_TE_STRIP_Waveguide",
+    "traceCount": 6,
+    "rowCount": 78006,
+    "chipCount": 1,
+    "waveguideCount": 6,
+    "wavelengthMinNm": 1500.0005166520118,
+    "wavelengthMaxNm": 1629.9999499853454,
+    "files": [
+      "Chip11_WG1.txt",
+      "Chip11_WG2.txt",
+      "Chip11_WG3.txt",
+      "Chip11_WG4.txt",
+      "Chip11_WG5.txt",
+      "Chip11_WG6.txt"
+    ],
+    "readme": "DEV_SiN_DoE_SiN300nm_Slot14_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/README.md",
+    "metadataFile": "DEV_SiN_DoE_SiN300nm_Slot14_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/metadata.json",
+    "configFile": "DEV_SiN_DoE_SiN300nm_Slot14_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/route-config.json",
+    "filenameManifest": "DEV_SiN_DoE_SiN300nm_Slot14_Step2_1550nm_TE_STRIP_Waveguide_PropagationLoss_AutoAlign/filename-manifest.csv",
+    "routeConfig": {
+      "measurementType": "PropagationLoss",
+      "routes": [
+        {
+          "route": "WG1",
+          "lengthMm": 50
+        },
+        {
+          "route": "WG2",
+          "lengthMm": 100
+        },
+        {
+          "route": "WG3",
+          "lengthMm": 150
+        },
+        {
+          "route": "WG4",
+          "lengthMm": 200
+        },
+        {
+          "route": "WG5",
+          "lengthMm": 250
+        },
+        {
+          "route": "WG6",
+          "lengthMm": 300
+        }
+      ]
+    },
+    "waveguideConfig": {
+      "propagationWaveguideCount": 6,
+      "propagationWaveguideStartMm": 50,
+      "propagationWaveguideIntervalMm": 50,
+      "propagationWaveguideManualMode": false,
+      "waveguideLengths": [
+        {
+          "index": 1,
+          "lengthMm": 50
+        },
+        {
+          "index": 2,
+          "lengthMm": 100
+        },
+        {
+          "index": 3,
+          "lengthMm": 150
+        },
+        {
+          "index": 4,
+          "lengthMm": 200
+        },
+        {
+          "index": 5,
+          "lengthMm": 250
+        },
+        {
+          "index": 6,
+          "lengthMm": 300
+        }
+      ]
+    },
+    "analyticsSummary": {
+      "propagationAverage": 0.6028742021163737,
+      "yield": 100,
+      "measuredChips": 1,
+      "computedAt": "2026-12-17T12:40:44.855Z"
+    },
+    "analyticsReview": {
+      "excludedChipIds": [],
+      "excludedWaveguideIdsByChip": {},
+      "includedChipIds": [
+        "Chip11"
+      ],
+      "totalChipCount": 1,
+      "selectedChipCount": 1,
+      "measuredChips": 1,
+      "fittedChips": 1,
+      "failedFits": 0,
+      "savedAt": "2026-12-17T12:37:13.525Z",
+      "propagationSettings": {
+        "propagationTargetWavelengthNm": 1550,
+        "propagationWindowNm": 5,
+        "propagationSpectralStepNm": 10,
+        "propagationMseThreshold": 0.5
+      }
+    },
+    "copiedToFolder": true,
+    "processedInTestingSuite": true,
+    "notes": "",
+    "source": "github-library-v4",
+    "librarySchemaVersion": 4
+  },
+  {
+    "schemaVersion": 4,
     "datasetId": "mpw13_sin300nm_slot11_step14_1550nm_te_strip_waveguide_propagationloss_operatoralign",
     "id": "mpw13_sin300nm_slot11_step14_1550nm_te_strip_waveguide_propagationloss_operatoralign",
     "label": "MPW13_SiN300nm_Slot11_Step14_1550nm_TE_STRIP_Waveguide_PropagationLoss_OperatorAlign",

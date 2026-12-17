@@ -1,14 +1,9 @@
 import { useMemo, useState } from "react";
-import { buildNormalizedRows, inferColumnMap, readNamedTextRows } from "../lib/parsers";
+import { buildNormalizedRows, inferColumnMap } from "../lib/parsers";
 import { calculateAllMetrics, getMetricRange, metricLabel, summarizeDataset } from "../lib/analysis";
-import { getWaferTemplateLayout } from "../lib/waferTemplates";
+import { datasetWaferTemplate, getWaferTemplateLayout, getWaferTemplateMeta } from "../lib/waferTemplates";
 import { getDatasetPresentation } from "../lib/datasetPresentation";
 import { buildWaferMapFigureModel } from "../lib/wafermapFigure";
-
-function bundledAssetUrl(relativePath) {
-  const base = (import.meta.env.BASE_URL || "/").replace(/\/?$/, "/");
-  return `${base}${String(relativePath || "").replace(/^\/+/, "")}`;
-}
 
 function formatValue(value, digits = 2, suffix = "") {
   return value === null || value === undefined || Number.isNaN(value) ? "--" : `${Number(value).toFixed(digits)}${suffix}`;
@@ -310,35 +305,11 @@ function MiniWaferMap({ cells, metricKey, template, colorRange, overlayMode, dis
   );
 }
 
-async function loadRemoteDatasetRows(dataset, sourceMeta) {
-  const files = Array.isArray(dataset.files) ? dataset.files : [];
-  const loaded = await Promise.all(files.map(async (fileName) => {
-    const response = await fetch(bundledAssetUrl(`${dataset.folder}/${fileName}`), { cache: "no-store" });
-    if (!response.ok) throw new Error(`Unable to fetch ${fileName} (${response.status}).`);
-    const text = await response.text();
-    return readNamedTextRows(fileName, text, {
-      launchPowerDbm: sourceMeta.launchPowerDbm,
-      defaultMetricFamily: sourceMeta.defaultMetricFamily,
-      defaultWavelengthNm: sourceMeta.defaultWavelengthNm
-    });
-  }));
-  return loaded.flat();
-}
-
-function buildComparisonSourceMeta(dataset, sourceMeta) {
-  return {
-    ...sourceMeta,
-    excludedWaveguideIdsByChip: dataset.analyticsReview?.excludedWaveguideIdsByChip ?? dataset.sourceMeta?.excludedWaveguideIdsByChip ?? {},
-    name: dataset.label || getDatasetPresentation(dataset).projectDisplayName || dataset.projectName || "Measurement dataset",
-    type: dataset.measurementMode || dataset.sourceType || "Measurement"
-  };
-}
-
 export default function ComparisonLibraryPanel({
   remoteDatasets = [],
   localDatasets = [],
   sourceMeta,
-  waferTemplate
+  loadBundle
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [results, setResults] = useState([]);
@@ -357,7 +328,7 @@ export default function ComparisonLibraryPanel({
     () => [
       ...remoteDatasets.map((dataset) => ({ ...dataset, scope: "remote" })),
       ...localDatasets.map((dataset) => ({ ...dataset, scope: "local" }))
-    ],
+    ].filter((dataset) => dataset.measurementType !== "ElectricalIV"),
     [localDatasets, remoteDatasets]
   );
 
@@ -437,13 +408,14 @@ export default function ComparisonLibraryPanel({
       for (const datasetId of selectedIds) {
         const dataset = datasetOptions.find((item) => item.id === datasetId);
         if (!dataset) continue;
-        const nextSourceMeta = buildComparisonSourceMeta(dataset, sourceMeta);
-        const rawRows = dataset.scope === "remote"
-          ? await loadRemoteDatasetRows(dataset, nextSourceMeta)
-          : (dataset.rawRows || []);
-        const columnMap = dataset.scope === "local" && dataset.columnMap
-          ? dataset.columnMap
-          : inferColumnMap(Object.keys(rawRows[0] || {}));
+        const bundle = dataset.scope === "remote" ? await loadBundle(dataset) : null;
+        const rawRows = bundle?.rows || dataset.rawRows || [];
+        const nextSourceMeta = bundle?.sourceMeta || {
+          ...sourceMeta, ...dataset.sourceMeta, ...datasetWaferTemplate(dataset),
+          measurementType: dataset.display?.measurementType || dataset.sourceMeta?.measurementType,
+          excludedWaveguideIdsByChip: dataset.analyticsReview?.excludedWaveguideIdsByChip ?? dataset.sourceMeta?.excludedWaveguideIdsByChip ?? {}
+        };
+        const columnMap = bundle?.columnMap || dataset.columnMap || inferColumnMap(Object.keys(rawRows[0] || {}));
         const normalizedRows = buildNormalizedRows(rawRows, columnMap, nextSourceMeta);
         const metrics = calculateAllMetrics(normalizedRows, {
           propagation: {
@@ -456,6 +428,9 @@ export default function ComparisonLibraryPanel({
         });
         nextResults.push({
           dataset,
+          template: nextSourceMeta.waferTemplateLayout?.length
+            ? { layout: nextSourceMeta.waferTemplateLayout, notchOrientation: nextSourceMeta.waferTemplateNotchOrientation }
+            : getWaferTemplateMeta(nextSourceMeta.waferTemplateId),
           metrics,
           datasetSummary: summarizeDataset(normalizedRows)
         });
@@ -633,7 +608,7 @@ export default function ComparisonLibraryPanel({
                   <MiniWaferMap
                     cells={metricCellsForComparison(result, waferMetric)}
                     metricKey={waferMetric}
-                    template={waferTemplate}
+                    template={result.template}
                     colorRange={comparisonColorRange}
                     overlayMode={waferOverlayMode}
                     displayMode={waferDisplayMode}

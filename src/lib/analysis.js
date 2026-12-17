@@ -61,7 +61,7 @@ function propagationLossValue(row) {
 function transmissionValue(row) {
   if (row.loss_db !== null && row.loss_db !== undefined) return row.loss_db;
   if (row.transmission_db !== null && row.transmission_db !== undefined) return Math.abs(row.transmission_db);
-  return null;
+  return row.insertion_loss_db ?? null;
 }
 
 function roundWavelength(value) {

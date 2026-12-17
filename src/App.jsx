@@ -5,7 +5,7 @@ import PropagationWaveguideReview from "./components/PropagationWaveguideReview"
 import PropagationStatisticsPanel from "./components/PropagationStatisticsPanel";
 import { normalizeWaveguideExclusions } from "./lib/propagationReview";
 import { datasetFields, reviewText, normalizeTestTeamApproval } from "./lib/datasetReview";
-import { useEffect, useMemo, useState, startTransition } from "react";
+import { useEffect, useMemo, useRef, useState, startTransition } from "react";
 import {
   buildHtmlReport,
   buildReportState,
@@ -27,7 +27,7 @@ import {
   requiredColumns,
   sourceTypeLabel
 } from "./lib/parsers";
-import { buildWaferTemplateDefinition, createCenterFilledWaferTemplate, defaultWaferTemplateId, getBuiltInWaferTemplates, getWaferTemplateLayout, MPW47_DT_WAFER_TEMPLATE_ID, shortChipLabel, waferTemplateForNewMeasurement } from "./lib/waferTemplates";
+import { datasetWaferTemplate, buildWaferTemplateDefinition, createCenterFilledWaferTemplate, defaultWaferTemplateId, getBuiltInWaferTemplates, getWaferTemplateLayout, MPW47_DT_WAFER_TEMPLATE_ID, shortChipLabel, waferTemplateForNewMeasurement } from "./lib/waferTemplates";
 import {
   buildDatasetAnalyticsSummary,
   buildCanonicalDatasetFolderName,
@@ -40,6 +40,7 @@ import {
   isValidProcessStep,
   LEGACY_WAVEGUIDE_CONFIG_FILE_NAME,
   normalizeDatasetAnalyticsSummary,
+  restoreDeviceBundle, electricalSnapshotProject, snapshotFamily, snapshotFolder,
   publishDatasetPackageToGithub,
   readGithubMeasurementCatalogue,
   GITHUB_LIBRARY_MANIFEST_PATH,
@@ -103,6 +104,7 @@ const RAIL_SECTIONS = [
       { id: "mpw-database", label: "MPW Database", icon: "database" },
       { id: "mpw-comparison", label: "MPW Comparison", icon: "database" },
       { id: "datasets", label: "Dataset Snapshots", icon: "database" },
+      { id: "datasets-advanced", label: "Dataset Snapshots (Advanced)", icon: "database" },
       { id: "comparison", label: "Comparison", icon: "compare" },
       { id: "manual-conversion", label: "Manual Conversion", icon: "document" },
       { id: "manual-conversion-advanced", label: "Manual Conversion (Advanced)", icon: "document-settings" },
@@ -226,8 +228,8 @@ const DOC_LINKS = [
   { label: "Propagation ANOVA guide", path: "docs/PROPAGATION_ANOVA.md", href: `${REPO_DOC_BASE}docs/PROPAGATION_ANOVA.md` },
   { label: "Project README", path: "README.md", href: `${REPO_DOC_BASE}README.md` },
   { label: "Local Git and GitHub Workflow", path: "docs/LOCAL_GIT_GITHUB_WORKFLOW.md", href: `${REPO_DOC_BASE}docs/LOCAL_GIT_GITHUB_WORKFLOW.md` },
-  { label: "Feature Guide v0.9.0", path: "docs/releases/v0.9.0/FEATURES.md", href: `${REPO_DOC_BASE}docs/releases/v0.9.0/FEATURES.md` },
-  { label: "Change Log v0.9.0", path: "docs/releases/v0.9.0/CHANGELOG.md", href: `${REPO_DOC_BASE}docs/releases/v0.9.0/CHANGELOG.md` },
+  { label: "Feature Guide v0.10.0", path: "docs/releases/v0.10.0/FEATURES.md", href: `${REPO_DOC_BASE}docs/releases/v0.10.0/FEATURES.md` },
+  { label: "Change Log v0.10.0", path: "docs/releases/v0.10.0/CHANGELOG.md", href: `${REPO_DOC_BASE}docs/releases/v0.10.0/CHANGELOG.md` },
   { label: "Suggested Next Updates", path: "docs/suggested_update.md", href: `${REPO_DOC_BASE}docs/suggested_update.md` },
   { label: "Dataset Filename Standard", path: "docs/DATASET_FILENAME_STANDARD.md", href: `${REPO_DOC_BASE}docs/DATASET_FILENAME_STANDARD.md` }
 ];
@@ -689,7 +691,7 @@ function hydrateSettings(stored = {}) {
     propagationWaveguideStartMm: start,
     propagationWaveguideIntervalMm: interval,
     propagationWaveguideManualMode: manualMode,
-    defaultWaferTemplateId: stored.defaultWaferTemplateId && stored.defaultWaferTemplateId !== MPW47_DT_WAFER_TEMPLATE_ID
+    defaultWaferTemplateId: stored.defaultWaferTemplateId && !["wafer-undefined-chip-size", MPW47_DT_WAFER_TEMPLATE_ID].includes(stored.defaultWaferTemplateId)
       ? stored.defaultWaferTemplateId
       : defaultWaferTemplateId(),
     propagationWaveguideLengthsMm: cloneWaveguideLengthMap(
@@ -789,7 +791,7 @@ async function fetchDatasetAsset(definition, fileName, githubConfig) {
     });
     if ((bundled?.ok && !bundled.headers.get("content-type")?.includes("text/html")) || !githubConfig) return bundled;
   }
-  if (!String(definition.folder).startsWith('sample-data/wst/') || `${definition.folder}/${fileName}`.split('/').includes('..')) throw new Error('Invalid dataset asset path.');
+  if (!/^sample-data\/wst(?:-insertion|-heater|-electrical)?\//.test(definition.folder) || `${definition.folder}/${fileName}`.split('/').includes('..')) throw new Error('Invalid dataset asset path.');
   const config = definition.mpwRemote || githubConfig;
   const path = `public/${definition.folder}/${fileName}`.split('/').map(encodeURIComponent).join('/');
   if (!config.token) return fetch(`https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${config.branch.split('/').map(encodeURIComponent).join('/')}/${path}`, { cache: 'no-store' });
@@ -975,6 +977,7 @@ function createDatasetNamingDraft(dataset = {}) {
   const display = buildDatasetSnapshotMetadata(dataset);
   const draft = {
     label: display.label || "",
+    customLabel: Boolean(dataset.namingOverrides?.customLabel),
     folderName: display.folderName || "",
     projectName: display.projectName || "",
     slot: display.slot || "",
@@ -992,8 +995,8 @@ function createDatasetNamingDraft(dataset = {}) {
   const canonicalFolderName = buildCanonicalDatasetFolderName(draft);
   return {
     ...draft,
-    folderName: canonicalFolderName || draft.folderName,
-    label: canonicalFolderName || draft.label
+    folderName: canonicalFolderName,
+    label: dataset.namingOverrides?.label || canonicalFolderName || draft.label
   };
 }
 
@@ -1205,7 +1208,8 @@ function quickDatasetSummary(dataset = {}) {
     presentation.slot,
     dataset.processStep || dataset.display?.processStep,
     dataset.opticalMode || dataset.display?.opticalMode,
-    dataset.buildingBlockLabel || dataset.display?.buildingBlockLabel
+    dataset.buildingBlockLabel || dataset.display?.buildingBlockLabel,
+    presentation.measurementType
   ]
     .filter((value) => value && !/undefined/i.test(value))
     .join(" - ");
@@ -2385,6 +2389,10 @@ export default function App() {
   const [isSavingPublishedDataset, setIsSavingPublishedDataset] = useState(false);
   const [deletingPublishedDatasetId, setDeletingPublishedDatasetId] = useState("");
   const [persistentCollectionsReady, setPersistentCollectionsReady] = useState(() => !supportsIndexedDbPersistence());
+  const [electricalAvailable, setElectricalAvailable] = useState(false);
+  const electricalSnapshotRef = useRef(null);
+  const [snapshotType, setSnapshotType] = useState("PropagationLoss");
+  const [electricalRestore, setElectricalRestore] = useState(null);
   const [savedWaferTemplates, setSavedWaferTemplates] = useState(() => readStoredJson(STORAGE_KEYS.waferTemplates, []));
   const [auditLog, setAuditLog] = useState(() => readStoredJson(STORAGE_KEYS.audit, []));
   const [appSettings, setAppSettings] = useState(initialSettings);
@@ -2442,8 +2450,7 @@ export default function App() {
   const allWaferTemplates = useMemo(() => mergeWaferTemplates(builtInWaferTemplates, savedWaferTemplates), [builtInWaferTemplates, savedWaferTemplates]);
   const currentWaferTemplate = useMemo(() => {
     const selected = allWaferTemplates.find((template) => template.id === sourceMeta.waferTemplateId);
-    if (selected) return selected;
-    if (sourceMeta.waferTemplateLayout?.length) {
+    if (sourceMeta.waferTemplateLayout?.length && (!selected || selected.source === "custom")) {
       return {
         id: sourceMeta.waferTemplateId || "active-template",
         name: sourceMeta.waferTemplateName || "Current Template",
@@ -2452,8 +2459,10 @@ export default function App() {
         source: "active"
       };
     }
-    return allWaferTemplates[0] || builtInWaferTemplates[0];
+    return selected || allWaferTemplates[0] || builtInWaferTemplates[0];
   }, [allWaferTemplates, builtInWaferTemplates, sourceMeta.waferTemplateId, sourceMeta.waferTemplateLayout, sourceMeta.waferTemplateName, sourceMeta.waferTemplateNotchOrientation]);
+  const selectableTemplates = allWaferTemplates.some((template) => template.id === currentWaferTemplate.id)
+    ? allWaferTemplates : [...allWaferTemplates, currentWaferTemplate];
   const waferTemplateLayout = useMemo(() => getWaferTemplateLayout(currentWaferTemplate || defaultWaferTemplateId()), [currentWaferTemplate]);
   const hasLoadedData = rawRows.length > 0;
   const currentRows = rawRows;
@@ -2468,7 +2477,12 @@ export default function App() {
       defaultMetricFamily: sourceMeta.defaultMetricFamily,
       defaultWavelengthNm: sourceMeta.defaultWavelengthNm,
       launchPowerDbm: sourceMeta.launchPowerDbm,
-      waveguideLengthByIndex: sourceMeta.waveguideLengthByIndex
+      waveguideLengthByIndex: sourceMeta.waveguideLengthByIndex,
+      waferTemplateId: sourceMeta.waferTemplateId,
+      waferTemplateLayout: sourceMeta.waferTemplateLayout,
+      measurementType: sourceMeta.measurementType,
+      insertionTraceMap: sourceMeta.insertionTraceMap,
+      buildingBlock: sourceMeta.buildingBlock
     }),
     [
       sourceMeta.name,
@@ -2476,11 +2490,12 @@ export default function App() {
       sourceMeta.defaultMetricFamily,
       sourceMeta.defaultWavelengthNm,
       sourceMeta.launchPowerDbm,
-      sourceMeta.waveguideLengthByIndex
+      sourceMeta.waveguideLengthByIndex, sourceMeta.waferTemplateId, sourceMeta.waferTemplateLayout,
+      sourceMeta.measurementType, sourceMeta.insertionTraceMap, sourceMeta.buildingBlock
     ]
   );
   const normalizedRows = useMemo(
-    () => buildNormalizedRows(currentRows, currentMap, normalizationSourceMeta),
+    () => normalizationSourceMeta.measurementType === "ElectricalIV" ? [] : buildNormalizedRows(currentRows, currentMap, normalizationSourceMeta),
     [currentRows, currentMap, normalizationSourceMeta]
   );
   const analyzePropagation = useMemo(
@@ -2965,6 +2980,14 @@ export default function App() {
     });
   }
   function updateTab(tabId) {
+    if (tabId === "datasets-advanced" && activeTab !== tabId) {
+      if (activeTab === "electrical" && sourceMeta.measurementType === "ElectricalIV" &&
+          electricalSnapshotRef.current?.prepare()) return;
+      const byTab = { electrical: "ElectricalIV", heater: "HeaterEfficiency", insertion: "InsertionLoss" };
+      setSnapshotType(activeTab === "electrical" || !currentDatasetMeta
+        ? byTab[activeTab] || "PropagationLoss" : snapshotFamily(currentDatasetMeta));
+      setSelectedPublishedDatasetId("");
+    }
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${tabId}`);
     startTransition(() => {
       setActiveTab(tabId);
@@ -2975,16 +2998,18 @@ export default function App() {
   }
   function rememberDatasetSnapshot(autoSaved, nextRows, nextMap, nextSourceMeta, sourceLabel, nextProjectName = projectName, nextWaferName = waferName, nextDate = selectedDate) {
     const snapshotRows = nextRows;
-    const snapshotSummary = summarizeDataset(buildNormalizedRows(snapshotRows, nextMap, nextSourceMeta));
+    const snapshotSummary = nextSourceMeta.electricalProject
+      ? { rows: snapshotRows.length }
+      : summarizeDataset(buildNormalizedRows(snapshotRows, nextMap, nextSourceMeta));
     const baseSnapshot = {
       id: createId("dataset"),
       label: sourceLabel,
-      projectName: nextProjectName,
-      waferName: nextWaferName,
-      selectedDate: nextDate,
+      projectName: datasetNamingDraft.projectName || nextProjectName,
+      waferName: datasetNamingDraft.slot || nextWaferName,
+      selectedDate: datasetNamingDraft.measurementDate || nextDate,
       rawRows: snapshotRows,
       columnMap: nextMap,
-      sourceMeta: { ...nextSourceMeta, testTeamApproval: normalizeTestTeamApproval(datasetNamingDraft.testTeamApproval), stepDescription: datasetNamingDraft.stepDescription || "", testTeamComments: datasetNamingDraft.testTeamComments || "" },
+      sourceMeta: { ...nextSourceMeta, measurementType: datasetNamingDraft.measurementType || nextSourceMeta.measurementType, testTeamApproval: normalizeTestTeamApproval(datasetNamingDraft.testTeamApproval), stepDescription: datasetNamingDraft.stepDescription || "", testTeamComments: datasetNamingDraft.testTeamComments || "" },
       summary: snapshotSummary,
       namingOverrides: { ...datasetNamingDraft },
       ...(nextRows === currentRows ? buildReviewedAnalyticsPayload(reportState, includedPropagationChipIds, propagationChipIds, nextSourceMeta) : {}),
@@ -2997,13 +3022,17 @@ export default function App() {
     return snapshot;
   }
   function updateCurrentDatasetNaming(field, value) {
+    if (field === "projectName" && !sourceMeta.waferTemplateExplicit) {
+      setSourceMeta((previous) => ({ ...previous, ...datasetWaferTemplate({ projectName: value }) }));
+    }
     setDatasetNamingDraft((previous) => {
       const next = { ...previous, [field]: value };
       const canonicalFolderName = buildCanonicalDatasetFolderName(next);
       return {
         ...next,
         folderName: canonicalFolderName,
-        label: field === "label" ? value : canonicalFolderName || next.label
+        label: field === "label" || previous.customLabel ? next.label : canonicalFolderName || next.label,
+        customLabel: field === "label" ? Boolean(value) : previous.customLabel
       };
     });
   }
@@ -3018,9 +3047,10 @@ export default function App() {
       if (String(dataset.id) !== datasetId) return dataset;
       const nextDataset = {
         ...dataset,
-        projectName: projectName || dataset.projectName,
-        waferName: waferName || dataset.waferName,
-        selectedDate: selectedDate || dataset.selectedDate,
+        projectName: datasetNamingDraft.projectName || projectName || dataset.projectName,
+        waferName: datasetNamingDraft.slot || waferName || dataset.waferName,
+        selectedDate: datasetNamingDraft.measurementDate || selectedDate || dataset.selectedDate,
+        githubSync: { status: "local" },
         rawRows: currentRows.length ? currentRows : dataset.rawRows,
         columnMap: Object.keys(currentMap).length ? currentMap : dataset.columnMap,
         sourceMeta: sourceMeta || dataset.sourceMeta,
@@ -3062,10 +3092,11 @@ export default function App() {
     setIsSavingPublishedDataset(true);
     setRemoteLibraryStatus(`Updating GitHub metadata for ${dataset.label}...`);
     try {
-      const metadataResponse = await fetch(bundledAssetUrl(`${dataset.folder}/metadata.json`), { cache: "no-store" });
-      const existingMetadata = metadataResponse.ok ? await metadataResponse.json() : {};
+      const metadataResponse = await fetchDatasetAsset({ ...dataset, mpwRemote: githubConfig }, "metadata.json", githubConfig);
+      if (!metadataResponse.ok) throw new Error("Could not read the current dataset metadata.");
+      const existingMetadata = await metadataResponse.json();
       const isLoadedPublishedDataset = selectedGithubDatasetId(quickDatasetSelection) === dataset.id;
-      const reviewedAnalytics = isLoadedPublishedDataset
+      const reviewedAnalytics = isLoadedPublishedDataset && !dataset.storageFormat
         ? buildReviewedAnalyticsPayload(reportState, includedPropagationChipIds, propagationChipIds, sourceMeta)
         : null;
       const analyticsSummary = reviewedAnalytics?.analyticsSummary || normalizeDatasetAnalyticsSummary(
@@ -3076,6 +3107,7 @@ export default function App() {
       );
       const nextMetadata = {
         ...existingMetadata,
+        ...(isLoadedPublishedDataset ? { waferTemplate: datasetWaferTemplate({ sourceMeta }) } : {}),
         label: publishedDatasetDraft.label || dataset.label,
         projectName: publishedDatasetDraft.projectName || dataset.projectName,
         mpwRun: publishedDatasetDraft.projectName || existingMetadata.mpwRun || dataset.mpw,
@@ -3129,6 +3161,8 @@ export default function App() {
         analyticsIndexMirrorPath: GITHUB_LIBRARY_ANALYTICS_MIRROR_PATH,
         dataset,
         metadata: nextMetadata,
+        existingManifest: remoteLibraryDatasets,
+        existingManifestV2: remoteLibraryDatasets,
         onProgress: ({ completed, total, path }) => {
           setRemoteLibraryStatus(`Updating GitHub metadata: ${completed}/${total} files processed. Latest: ${path}`);
         }
@@ -3181,6 +3215,8 @@ export default function App() {
         analyticsIndexPath: GITHUB_LIBRARY_ANALYTICS_PATH,
         analyticsIndexMirrorPath: GITHUB_LIBRARY_ANALYTICS_MIRROR_PATH,
         dataset,
+        existingManifest: remoteLibraryDatasets,
+        existingManifestV2: remoteLibraryDatasets,
         onProgress: ({ completed, total, path }) => {
           setRemoteLibraryStatus(`Deleting published dataset: ${completed}/${total} files processed. Latest: ${path}`);
         }
@@ -3230,11 +3266,14 @@ export default function App() {
     await waitForNextPaint();
     try {
       const packageMetadata = await readUploadedDatasetPackage(packageFiles);
+      const uploadFamily = advancedSnapshots
+        ? (snapshotType === "InsertionLoss" ? "insertion" : "propagation")
+        : activeTab === "insertion" ? "insertion" : appSettings.defaultMetricFamily;
       const rows = await readFilesInBatches(
         measurementFiles,
         async (file) => (await readFileRows(file, {
           launchPowerDbm: packageMetadata.launchPowerDbm ?? sourceMeta.launchPowerDbm,
-          defaultMetricFamily: sourceMeta.defaultMetricFamily,
+          defaultMetricFamily: uploadFamily,
           defaultWavelengthNm: sourceMeta.defaultWavelengthNm,
           traceValueUnit: packageMetadata.traceFormat?.columns?.[1] === "optical_power_w" ? "watts" : sourceMeta.traceInputUnit
         })).map((row) => ({ ...row, __source_name: row.source_name || file.name })),
@@ -3259,7 +3298,11 @@ export default function App() {
         : "Mixed measurement upload";
       const inferredMap = inferColumnMap(Object.keys(rows[0] || {}));
       const nextSourceMeta = { ...waferTemplateForNewMeasurement(sourceMeta, appSettings.defaultWaferTemplateId, hasLoadedData), ...configPatch, excludedWaveguideIdsByChip: normalizeWaveguideExclusions(packageMetadata.analyticsReview?.excludedWaveguideIdsByChip),
-        measurementType: packageMetadata.measurementType || "",
+        ...(packageMetadata.projectName || packageMetadata.waferTemplate || packageMetadata.waferTemplateId
+          ? datasetWaferTemplate(packageMetadata, packageMetadata) : {}),
+        electricalProject: undefined,
+        defaultMetricFamily: uploadFamily,
+        measurementType: packageMetadata.measurementType || (advancedSnapshots ? snapshotType : "") || (uploadFamily === "insertion" || rows[0]?.metric_family === "insertion" ? "InsertionLoss" : ""),
         insertionTraceMap: packageMetadata.insertionTraceMap || {},
         buildingBlock: packageMetadata.buildingBlock || "",
         launchPowerDbm: packageMetadata.launchPowerDbm ?? sourceMeta.launchPowerDbm,
@@ -3268,6 +3311,9 @@ export default function App() {
       const nextWaferName = packageMetadata.waferName || packageMetadata.slot || "";
       const nextMeasurementDate = packageMetadata.measurementDate || packageMetadata.selectedDate || "";
       const nextPresentation = getDatasetPresentation({ projectName: nextProjectName, waferName: nextWaferName, sourceMeta: nextSourceMeta, rawRows: rows, files: measurementFiles.map((file) => file.name) });
+      if (!nextSourceMeta.waferTemplateExplicit && !packageMetadata.waferTemplate && !packageMetadata.waferTemplateId && !configPatch.waferTemplateId) {
+        Object.assign(nextSourceMeta, datasetWaferTemplate({ projectName: nextPresentation.projectCode }));
+      }
       setProjectName(nextProjectName || nextPresentation.projectDisplayName);
       setWaferName(nextWaferName || nextPresentation.waferDisplayName);
       setSelectedDate(nextMeasurementDate);
@@ -3292,15 +3338,12 @@ export default function App() {
           platformLabel: packageMetadata.platform || packageMetadata.platformLabel,
           opticalMode: packageMetadata.opticalMode,
           buildingBlockLabel: packageMetadata.buildingBlock || packageMetadata.buildingBlockLabel,
-          measurementType: packageMetadata.measurementType,
+          measurementType: nextSourceMeta.measurementType,
           alignmentMode: packageMetadata.alignmentMode
         }
       }));
       setQuickDatasetSelection("");
-      if (packageMetadata.measurementType === "InsertionLoss") {
-        setInsertionDeviceType(Object.values(packageMetadata.insertionTraceMap || {}).some((trace) => /mmi/i.test(trace.deviceLabel)) ? "mmi" : "other-device");
-        setActiveTab("insertion");
-      }
+      openMeasurement(nextSourceMeta, rows);
       setStatusMessage(`${measurementFiles.length === 1 ? `Loaded ${rows.length} rows from ${measurementFiles[0].name}.` : `Loaded ${rows.length} rows from ${measurementFiles.length} uploaded measurement files.`}${configFiles.length ? " Route configuration applied." : ""}${packageMetadata.projectName ? " Dataset metadata applied." : ""}`);
       appendAudit("upload", "Measurement file uploaded", `Loaded ${rows.length} rows from ${measurementFiles.length} file(s) as ${sharedType}${configFiles.length ? "; applied route/waveguide configuration" : ""}${packageMetadata.projectName ? "; applied package metadata" : ""}.`);
       pushToast("Files loaded", `${measurementFiles.length === 1 ? `${measurementFiles[0].name} loaded` : `${measurementFiles.length} measurement files loaded`}${packageMetadata.projectName ? " with dataset metadata" : ""}${configFiles.length ? " and route configuration" : ""}.`, "success");
@@ -3334,17 +3377,22 @@ export default function App() {
       }
       const inferredMap = inferColumnMap(Object.keys(result.rows[0] || {}));
       const nextSourceMeta = {
-        ...waferTemplateForNewMeasurement(sourceMeta, appSettings.defaultWaferTemplateId, hasLoadedData),
+        ...buildDefaultSourceMeta(appSettings),
         ...result.sourceMetaPatch,
+        measurementType: "HeaterEfficiency",
+        electricalProject: undefined,
+        insertionTraceMap: {},
         heaterTrackingWavelengthNm: sourceMeta.heaterTrackingWavelengthNm ?? sourceMeta.propagationTargetWavelengthNm ?? 1550,
         heaterPeakProminenceDb: sourceMeta.heaterPeakProminenceDb ?? 5,
         heaterCurrentUnit: sourceMeta.heaterCurrentUnit || "auto",
         heaterShiftDirection: sourceMeta.heaterShiftDirection || "increasing"
       };
       const nextPresentation = getDatasetPresentation({ projectName: "", waferName: "", sourceMeta: nextSourceMeta, rawRows: result.rows, files: files.map((file) => file.name) });
+      Object.assign(nextSourceMeta, datasetWaferTemplate({ projectName: nextPresentation.projectCode }));
       setProjectName(nextPresentation.projectDisplayName);
       setWaferName(nextPresentation.waferDisplayName);
       setExcludedPropagationChipIds({});
+      setSelectedDate("");
       setRawRows(result.rows);
       setColumnMap(inferredMap);
       setSourceMeta(nextSourceMeta);
@@ -3507,7 +3555,7 @@ export default function App() {
     appendAudit("workspace", "Workspace cleared", "Cleared the current wafer analysis workspace.");
   }
   async function fetchBundledDatasetBundle(definition, onProgress, databaseMode = false) {
-    const parsingMeta = databaseMode ? buildDefaultSourceMeta(DEFAULT_SETTINGS) : sourceMeta;
+    const parsingMeta = buildDefaultSourceMeta(databaseMode ? DEFAULT_SETTINGS : appSettings);
     const fileNames = definition.files?.length ? definition.files : bundledTraceNames(definition);
     const metadataPromise = definition.metadata
       ? Promise.resolve(definition.metadata)
@@ -3516,8 +3564,20 @@ export default function App() {
             .then((response) => (response.ok ? response.json() : null))
             .catch(() => null)
         : Promise.resolve(null);
-    const configPromise = fetchBundledRouteConfig(definition, githubConfig);
     const metadata = await metadataPromise;
+    if (definition.storageFormat === "measurement-rows-v1") {
+      if (!metadata) throw new Error("Unable to load the measurement metadata.");
+      const chunks = await readItemsInBatches(fileNames, async (fileName) => {
+        if (!/^measurements-\d+\.json$/.test(fileName)) throw new Error("Invalid measurement file name.");
+        const response = await fetchDatasetAsset(definition, fileName, githubConfig);
+        if (!response.ok) throw new Error(`Unable to load ${fileName}.`);
+        return response.json();
+      }, BUNDLED_ANALYSIS_BATCH_SIZE, onProgress);
+      const bundle = restoreDeviceBundle(definition, metadata, chunks);
+      bundle.sourceMeta = { ...buildDefaultSourceMeta(appSettings), ...bundle.sourceMeta };
+      return bundle;
+    }
+    const configPromise = fetchBundledRouteConfig(definition, githubConfig);
     const rowSets = await readItemsInBatches(
       fileNames,
       async (fileName) => {
@@ -3553,6 +3613,7 @@ export default function App() {
       {
         ...buildDefaultSourceMeta(databaseMode ? DEFAULT_SETTINGS : appSettings),
         ...fallbackSettings,
+        ...datasetWaferTemplate(definition, metadata || {}),
         name: definition.label,
         measurementType: metadata?.measurementType || definition.measurementType || "",
         insertionTraceMap: metadata?.insertionTraceMap || {},
@@ -3607,6 +3668,7 @@ export default function App() {
         (savedReview.excludedChipIds || []).map((chipId) => [String(chipId), true])
       );
       setProjectName(nextProjectName);
+      setSelectedDate(metadata?.measurementDate || definition.selectedDate || "");
       setWaferName(nextWaferName);
       setExcludedPropagationChipIds(excludedChipLookup);
       setRawRows(rows);
@@ -3618,15 +3680,16 @@ export default function App() {
         projectName: nextProjectName,
         waferName: nextWaferName,
         selectedDate: definition.selectedDate,
+        namingOverrides: {
+          ...definition, ...metadata?.namingOverrides,
+          buildingBlockLabel: metadata?.buildingBlock || definition.buildingBlockLabel
+        },
         rawRows: rows,
         sourceMeta: nextSourceMeta
       }));
       setQuickDatasetProjectSelection(quickDatasetProject(definition));
       setQuickDatasetSelection(`github:${definition.id}`);
-      setSelectedWaferMetric("propagation");
-      setSelectedChip(rows[0]?.chip_id || "");
-      setActiveTab(metadata?.measurementType === "InsertionLoss" ? "insertion" : "propagation");
-      if (metadata?.measurementType === "InsertionLoss") setInsertionDeviceType(Object.values(metadata.insertionTraceMap || {}).some((trace) => /mmi/i.test(trace.deviceLabel)) ? "mmi" : "other-device");
+      openMeasurement(nextSourceMeta, rows);
       setStatusMessage(
         savedReview.excludedChipIds.length
           ? `Loaded bundled sample ${definition.label} from GitHub-hosted files (${fileNames.length} traces) with ${savedReview.excludedChipIds.length} saved chip exclusions.`
@@ -3634,9 +3697,7 @@ export default function App() {
       );
       pushToast(
         "Dataset loaded",
-        routeConfig
-          ? `${definition.label} loaded with its saved route configuration.`
-          : `${definition.label} loaded with the current page route defaults.`,
+        `${definition.label} · ${nextSourceMeta.waferTemplateName}`,
         "success"
       );
       appendAudit("dataset", "Bundled dataset loaded", `Loaded ${definition.label} from bundled GitHub-hosted files.`);
@@ -3753,6 +3814,7 @@ export default function App() {
   function useWaferTemplate(template) {
     setSourceMeta((previous) => ({
       ...previous,
+      waferTemplateExplicit: true,
       waferTemplateId: template.id,
       waferTemplateName: template.name,
       waferTemplateLayout: template.layout || null,
@@ -4029,21 +4091,82 @@ export default function App() {
     }
   }
   function saveCurrentProject() { const snapshotCapacity = evaluateLocalSnapshotCapacity(currentRows, sourceMeta); if (!supportsIndexedDbPersistence() && !snapshotCapacity.ok) { const detail = `Project save skipped. ${snapshotCapacity.reason}`; setStatusMessage(detail); appendAudit("project", "Project save skipped", detail); pushToast("Project save skipped", "This workspace is too large for reliable browser storage.", "progress"); return; } const currentPresentation = getDatasetPresentation({ projectName, waferName, sourceMeta, rawRows: currentRows }); const projectRecord = { id: createId("project"), projectName: currentPresentation.projectDisplayName, waferName: currentPresentation.waferDisplayName, slot: currentPresentation.slot, waveguideType: currentPresentation.waveguideType, measurementMode: currentPresentation.measurementMode, measurementType: currentPresentation.measurementType, datasetLabel: sourceMeta?.name || `${currentPresentation.projectDisplayName} ${currentPresentation.slot}`, selectedDate, activeTab: isWorkspaceTab ? activeTab : "propagation", selectedWaferMetric, selectedChip, excludedPropagationChipIds, rawRows: currentRows, columnMap: currentMap, sourceMeta: { ...sourceMeta, testTeamApproval: normalizeTestTeamApproval(datasetNamingDraft.testTeamApproval), stepDescription: datasetNamingDraft.stepDescription || "", testTeamComments: datasetNamingDraft.testTeamComments || "" }, summary: datasetSummary, savedAt: new Date().toISOString() }; setSavedProjects((previous) => [projectRecord, ...previous].slice(0, 30)); appendAudit("project", "Project saved", `Saved project ${currentPresentation.projectDisplayName} for slot ${currentPresentation.slot}.`); setStatusMessage(`Saved project ${currentPresentation.projectDisplayName}. You can reopen it later from the Projects section.`); }
-  function loadProject(project) { const presented = presentDataset(project); setProjectName(presented.projectDisplayName); setWaferName(presented.waferDisplayName); setSelectedDate(project.selectedDate); setRawRows(project.rawRows || []); setColumnMap(project.columnMap || {}); setSourceMeta(project.sourceMeta || buildDefaultSourceMeta(appSettings)); setDatasetNamingDraft(createDatasetNamingDraft(project)); setQuickDatasetSelection(""); setSelectedWaferMetric(project.selectedWaferMetric || "propagation"); setSelectedChip(project.selectedChip || ""); setExcludedPropagationChipIds(project.excludedPropagationChipIds || {}); setActiveTab(project.activeTab || "propagation"); setStatusMessage(`Loaded project ${presented.projectDisplayName} from local browser storage.`); appendAudit("project", "Project loaded", `Loaded project ${presented.projectDisplayName} for wafer run ${presented.waferDisplayName}.`); }
+  function loadProject(project) {
+    if (project.sourceMeta?.measurementType === "ElectricalIV") {
+      try { setElectricalRestore(electricalSnapshotProject(project.rawRows, project.sourceMeta)); }
+      catch (error) { pushToast("Electrical project could not be loaded", error.message, "danger"); return; }
+    }
+    const presented = presentDataset(project); setProjectName(presented.projectDisplayName); setWaferName(presented.waferDisplayName); setSelectedDate(project.selectedDate); setRawRows(project.rawRows || []); setColumnMap(project.columnMap || {}); setSourceMeta({ ...buildDefaultSourceMeta(appSettings), ...project.sourceMeta, ...datasetWaferTemplate(project) }); setDatasetNamingDraft(createDatasetNamingDraft(project)); setQuickDatasetSelection(""); setSelectedWaferMetric(project.selectedWaferMetric || "propagation"); setSelectedChip(project.selectedChip || ""); setExcludedPropagationChipIds(project.excludedPropagationChipIds || {}); setActiveTab(project.activeTab || "propagation"); setStatusMessage(`Loaded project ${presented.projectDisplayName} from local browser storage.`); appendAudit("project", "Project loaded", `Loaded project ${presented.projectDisplayName} for wafer run ${presented.waferDisplayName}.`); }
   function deleteProject(projectId) { const target = savedProjects.find((project) => project.id === projectId); setSavedProjects((previous) => previous.filter((project) => project.id !== projectId)); appendAudit("project", "Project deleted", `Deleted saved project ${target?.projectName || projectId}.`); }
   function saveCurrentDataset(autoSaved = false) { const snapshotCapacity = evaluateLocalSnapshotCapacity(currentRows, sourceMeta); if (!supportsIndexedDbPersistence() && !snapshotCapacity.ok) { const detail = `Dataset save skipped. ${snapshotCapacity.reason}`; setStatusMessage(detail); appendAudit("dataset", autoSaved ? "Dataset auto-save skipped" : "Dataset save skipped", detail); pushToast(autoSaved ? "Auto-save skipped" : "Dataset save skipped", "This dataset is too large for reliable browser storage.", "progress"); return; } const snapshot = rememberDatasetSnapshot(autoSaved, currentRows, currentMap, sourceMeta, sourceMeta.name); appendAudit("dataset", autoSaved ? "Dataset auto-saved" : "Dataset saved", `Stored dataset ${snapshot.label} with ${snapshot.summary.rows} normalized rows.`); setStatusMessage(`Saved dataset snapshot ${snapshot.label} to the local library.`); }
+  function openMeasurement(meta, rows) {
+    const type = meta.measurementType;
+    setSelectedChip(rows[0]?.chip_id || "");
+    if (type === "ElectricalIV") {
+      setElectricalRestore(electricalSnapshotProject(rows, meta));
+      setActiveTab("electrical");
+      return;
+    }
+    const metric = type === "HeaterEfficiency" ? "heater" : type === "InsertionLoss" ? "insertion" : "propagation";
+    if (metric === "insertion") {
+      const isMmi = /mmi/i.test(meta.buildingBlock || "") || rows.some((row) => /mmi/i.test(row.block_name)) ||
+        Object.values(meta.insertionTraceMap || {}).some((trace) => /mmi/i.test(trace.deviceLabel));
+      setInsertionDeviceType(meta.insertionDeviceType || (isMmi ? "mmi" : "other-device"));
+    }
+    setActiveTab(metric);
+    setSelectedWaferMetric(metric);
+  }
+
+  function prepareElectricalSnapshot(project, traces) {
+    const { files, ...electricalProject } = project;
+    const rows = files.map((file, index) => ({
+      ...file, source_name: file.fileName, chip_id: traces[index].chipId, metric_family: "electrical"
+    }));
+    const sameDataset = sourceMeta.measurementType === "ElectricalIV" && rawRows.length === rows.length &&
+      rows.every((row, index) => rawRows[index].fileName === row.fileName && rawRows[index].text === row.text);
+    const presentation = getDatasetPresentation({ rawRows: rows, files: files.map((file) => file.fileName) });
+    const meta = {
+      ...buildDefaultSourceMeta(appSettings),
+      ...datasetWaferTemplate(sameDataset || sourceMeta.waferTemplateExplicit ? { sourceMeta } : { projectName: presentation.projectCode }),
+      waferTemplateExplicit: Boolean(sourceMeta.waferTemplateExplicit),
+      name: files[0].fileName, type: "Electrical I–V", measurementType: "ElectricalIV", electricalProject
+    };
+    if (!sameDataset) {
+      setQuickDatasetSelection("");
+      setProjectName(presentation.projectDisplayName);
+      setWaferName(presentation.waferDisplayName);
+      setSelectedDate("");
+      setDatasetNamingDraft(createDatasetNamingDraft({ rawRows: rows, sourceMeta: meta }));
+    }
+    setRawRows(rows);
+    setColumnMap({});
+    setSourceMeta(meta);
+    setSnapshotType("ElectricalIV");
+    setSelectedPublishedDatasetId("");
+    window.history.replaceState(null, "", "#datasets-advanced");
+    setActiveTab("datasets-advanced");
+    setStatusMessage("Electrical sweeps and fit settings are ready. Check the publish preview and save a dataset snapshot.");
+  }
+
   async function loadDataset(dataset) {
     const presented = presentDataset(dataset);
     const rows = dataset.rawRows || [];
+    if ((dataset.display?.measurementType || dataset.sourceMeta?.measurementType) === "ElectricalIV") {
+      try { electricalSnapshotProject(rows, dataset.sourceMeta); }
+      catch (error) { pushToast("Electrical dataset could not be loaded", error.message, "danger"); return; }
+    }
     const nextSourceMeta = {
-      ...(dataset.sourceMeta || buildDefaultSourceMeta(appSettings)),
+      ...buildDefaultSourceMeta(appSettings),
+      ...dataset.sourceMeta,
+      ...datasetWaferTemplate(dataset),
+      measurementType: dataset.display?.measurementType || dataset.sourceMeta?.measurementType,
       excludedWaveguideIdsByChip: normalizeWaveguideExclusions(dataset.analyticsReview?.excludedWaveguideIdsByChip ?? dataset.sourceMeta?.excludedWaveguideIdsByChip)
     };
     setWorkspaceActivity({ title: "Loading dataset...", message: `${dataset.label} is being restored and analysed.` });
     await waitForNextPaint();
     setProjectName(presented.projectDisplayName || projectName);
     setWaferName(presented.waferDisplayName || waferName);
-    setSelectedDate(dataset.selectedDate || selectedDate);
+    setSelectedDate(getDatasetMeasurementDate(dataset) || "");
     setRawRows(rows);
     setColumnMap(dataset.columnMap || {});
     setSourceMeta(nextSourceMeta);
@@ -4052,8 +4175,7 @@ export default function App() {
     setQuickDatasetSelection(`local:${dataset.id}`);
     setSelectedChip(rows[0]?.chip_id || "");
     setExcludedPropagationChipIds(Object.fromEntries((dataset.analyticsReview?.excludedChipIds || []).map((id) => [String(id), true])));
-    setActiveTab("propagation");
-    setSelectedWaferMetric("propagation");
+    openMeasurement(nextSourceMeta, rows);
     setStatusMessage(`Loaded dataset snapshot ${dataset.label} from the local browser library.`);
     appendAudit("dataset", "Dataset loaded", `Loaded dataset ${dataset.label} for project ${presented.projectDisplayName}.`);
     pushToast("Dataset loaded", `${dataset.label} is ready to inspect.`, "success");
@@ -4061,7 +4183,6 @@ export default function App() {
   }
   async function handleQuickDatasetLoad(value) {
     if (!value) return;
-    setQuickDatasetSelection(value);
     const separator = value.indexOf(":");
     const source = value.slice(0, separator);
     const datasetId = value.slice(separator + 1);
@@ -4073,7 +4194,13 @@ export default function App() {
     const dataset = currentDatasetRows.find((item) => String(item.id) === datasetId);
     if (dataset) await loadDataset(dataset);
   }
-  function deleteDataset(datasetId) { const target = savedDatasets.find((dataset) => dataset.id === datasetId); setSavedDatasets((previous) => previous.filter((dataset) => dataset.id !== datasetId)); appendAudit("dataset", "Dataset deleted", `Deleted dataset snapshot ${target?.label || datasetId}.`); }
+  function deleteDataset(datasetId) {
+    const target = savedDatasets.find((dataset) => dataset.id === datasetId);
+    if (!target || !window.confirm(`Delete the local snapshot “${target.label}”? GitHub files will stay unchanged.`)) return;
+    setSavedDatasets((previous) => previous.filter((dataset) => dataset.id !== datasetId));
+    if (selectedLocalDatasetId(quickDatasetSelection) === datasetId) setQuickDatasetSelection("");
+    appendAudit("dataset", "Dataset deleted", `Deleted dataset snapshot ${target.label}.`);
+  }
   async function importProjectPackage(file) {
     if (isImportingProjectPackage) return;
     setIsImportingProjectPackage(true);
@@ -4102,6 +4229,10 @@ export default function App() {
         return { ...snapshot, label: snapshot.label || display.label, display };
       });
       setSavedDatasets((previous) => [...importedSnapshots, ...previous]);
+      if (advancedSnapshots && importedSnapshots.length && !importedSnapshots.some(matchesSnapshotType)) {
+        setSelectedPublishedDatasetId("");
+        setSnapshotType(snapshotFamily(importedSnapshots[0]));
+      }
       setQuickDatasetProjectSelection(
         result.manifest.projectNames?.length === 1
           ? result.manifest.projectName
@@ -4147,21 +4278,21 @@ export default function App() {
     if (!dataset) return;
     exportDatasetPackage([dataset], `single:${dataset.id}`, "this dataset");
   }
-  function exportProjectPackage(dataset) {
+  function exportProjectPackage(dataset, library = savedDatasets) {
     if (!dataset) return;
     const projectKey = savedSnapshotProjectKey(dataset);
     if (!projectKey) {
       exportDatasetPackage([dataset], `project:${dataset.id}`, "this dataset (no project code is saved)");
       return;
     }
-    const projectSnapshots = savedDatasets.filter((candidate) => savedSnapshotProjectKey(candidate) === projectKey);
+    const projectSnapshots = library.filter((candidate) => savedSnapshotProjectKey(candidate) === projectKey);
     exportDatasetPackage(projectSnapshots, `project:${projectKey}`, `project ${dataset.projectName || "snapshot group"}`);
   }
   function exportSelectedDatasetPackage(datasets) {
     exportDatasetPackage(datasets, "selected", "the selected datasets");
   }
-  function exportAllDatasetPackages() {
-    exportDatasetPackage(savedDatasets, "all", "all saved datasets");
+  function exportAllDatasetPackages(library = savedDatasets) {
+    exportDatasetPackage(library, "all", "all listed snapshots");
   }
   function updateGithubConfig(field, value) { setGithubConfig((previous) => ({ ...previous, [field]: value })); }
   function saveGithubConfig() { persistStoredJson(STORAGE_KEYS.github, githubConfig); setStatusMessage(`Saved GitHub sync settings for ${githubConfig.owner}/${githubConfig.repo} on ${githubConfig.branch}.`); appendAudit("github", "GitHub settings saved", `Saved GitHub dataset sync settings for ${githubConfig.owner}/${githubConfig.repo}.`); pushToast("GitHub settings saved", `${githubConfig.owner}/${githubConfig.repo} stored in this browser.`, "success"); }
@@ -4240,6 +4371,10 @@ export default function App() {
     setSavedDatasets((previous) => previous.map((item) => item.id === dataset.id ? { ...item, githubSync: { status: "publishing" } } : item));
     try {
       const packageData = buildGithubDatasetPackage(dataset);
+      if (advancedSnapshots && (snapshotFamily(packageData.identity) !== snapshotType ||
+          !packageData.manifestEntry.folder.startsWith(snapshotFolder(snapshotType) + "/"))) {
+        throw new Error("The saved measurement type and destination disagree. Reload the snapshot and check its naming.");
+      }
       setStatusMessage(`Publishing ${packageData.identity.label} to GitHub...`);
       pushToast("GitHub publish started", `Preparing ${packageData.traceFiles.length} trace file(s) and README.md.`, "progress");
       const result = await publishDatasetPackageToGithub({
@@ -4254,6 +4389,8 @@ export default function App() {
         analyticsIndexPath: GITHUB_LIBRARY_ANALYTICS_PATH,
         analyticsIndexMirrorPath: GITHUB_LIBRARY_ANALYTICS_MIRROR_PATH,
         packageData,
+        existingManifest: remoteLibraryDatasets,
+        existingManifestV2: remoteLibraryDatasets,
         onProgress: ({ completed, total, path }) => {
           setRemoteLibraryStatus(`Publishing to GitHub: ${completed}/${total} files processed. Latest: ${path}`);
         }
@@ -4307,6 +4444,7 @@ export default function App() {
     : null;
   const canSaveCurrentReviewToPublishedDataset = Boolean(
     selectedPublishedDataset
+    && !selectedPublishedDataset.storageFormat
     && loadedGithubDataset
     && selectedPublishedDataset.id === loadedGithubDataset.id
     && currentPublishedDatasetReview?.analyticsSummary?.measuredChips
@@ -4340,6 +4478,10 @@ export default function App() {
     ...dataset,
     ...getDatasetPresentation(dataset)
   }));
+  const advancedSnapshots = activeTab === "datasets-advanced";
+  const matchesSnapshotType = (dataset) => !advancedSnapshots || snapshotFamily(dataset) === snapshotType;
+  const snapshotRows = advancedSnapshots ? currentDatasetRows.filter(matchesSnapshotType) : currentDatasetRows;
+  const snapshotReady = currentDatasetMeta && matchesSnapshotType(currentDatasetMeta);
   const quickDatasetProjects = [...new Set(
     [...allRemoteLibraryDatasets, ...currentDatasetRows]
       .map(quickDatasetProject)
@@ -4386,7 +4528,7 @@ export default function App() {
               <h1>Wafer Post-Processing Suite</h1>
               <p>Unified processing and analysis for silicon photonics wafer measurements.</p>
             </div>
-            {!["electrical", "anova"].includes(activeTab) ? <div className="dashboard-header-filters">
+            {activeTab !== "anova" ? <div className="dashboard-header-filters">
               <div className="filter-field quick-dataset-field">
                 <span>Quick Load Dataset</span>
                 <div className="quick-dataset-controls">
@@ -4417,7 +4559,9 @@ export default function App() {
                   />
                 </div>
               </div>
-              <label className="upload-measurement-button"><input type="file" multiple accept=".txt,.csv,.xlsx,.xls,.json,.config" onChange={handleFileUpload} disabled={isUploadingFiles} /><span>{isUploadingFiles ? "Processing Files..." : "Upload Measurement Files"}</span></label>
+              {advancedSnapshots && snapshotType === "HeaterEfficiency" ? (
+                <label className="upload-measurement-button"><input type="file" multiple accept=".xlsx,.xls" onChange={handleHeaterUpload} disabled={isUploadingHeaterFiles} /><span>Upload heater files</span></label>
+              ) : activeTab !== "electrical" && !(advancedSnapshots && snapshotType === "ElectricalIV") && <label className="upload-measurement-button"><input type="file" multiple accept=".txt,.csv,.xlsx,.xls,.json,.config" onChange={handleFileUpload} disabled={isUploadingFiles} /><span>{isUploadingFiles ? "Processing Files..." : "Upload Measurement Files"}</span></label>}
             </div> : null}
           </header>
           <WorkspaceProgressNotice activity={activeWorkspaceNotice} />
@@ -4434,8 +4578,9 @@ export default function App() {
               loadDataset={async (dataset) => dataset.scope === "local" ? localPropagationAnovaGroup(dataset) : propagationAnovaGroup(dataset, await analyzeBundledDataset(dataset, true))} />
           </div>
           <div style={{ display: activeTab === "electrical" ? undefined : "none" }} aria-hidden={activeTab !== "electrical"}>
-            <ElectricalAnalysisPanel active={activeTab === "electrical"} waferTemplate={currentWaferTemplate} waferTemplates={allWaferTemplates}
+            <ElectricalAnalysisPanel active={activeTab === "electrical"} waferTemplate={currentWaferTemplate} waferTemplates={selectableTemplates}
               onTemplateChange={(id) => { const template = allWaferTemplates.find((item) => item.id === id); if (template) useWaferTemplate(template); }}
+              onAvailabilityChange={setElectricalAvailable} snapshotRef={electricalSnapshotRef} onPrepareSnapshot={prepareElectricalSnapshot} datasetProject={electricalRestore}
               loadSaved={loadElectricalWorkspace} saveSaved={saveElectricalWorkspace}
               renderWaferMap={(props) => <WaferMapPanel {...props} template={currentWaferTemplate} metricKey="electrical" overlayMode="chip" templateName={currentWaferTemplate?.name || ""} />} />
           </div>
@@ -4548,7 +4693,7 @@ export default function App() {
                     <div className="wafer-footer-bar">
                       <label><span>Show</span><select value={waferMapDisplayMode} onChange={(event) => setWaferMapDisplayMode(event.target.value)}><option value="all">All Chips</option><option value="passing">Passed Chips</option><option value="failed">Failed Chips</option><option value="measured">Measured Chips</option></select></label>
                       <label><span>Overlay</span><select value={waferMapOverlayMode} onChange={(event) => setWaferMapOverlayMode(event.target.value)}><option value="none">None</option><option value="chip">Chip ID</option><option value="value">Metric value</option></select></label>
-                      <label><span>Template</span><select value={currentWaferTemplate?.id || defaultWaferTemplateId()} onChange={(event) => { const match = allWaferTemplates.find((template) => template.id === event.target.value); if (match) useWaferTemplate(match); }}><option value="">Select</option>{allWaferTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label>
+                      <label><span>Template</span><select value={currentWaferTemplate?.id || defaultWaferTemplateId()} onChange={(event) => { const match = allWaferTemplates.find((template) => template.id === event.target.value); if (match) useWaferTemplate(match); }}><option value="">Select</option>{selectableTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label>
                       <label className="wafer-scale-control low"><span><i aria-hidden="true" />Scale Min</span><input type="number" step="any" value={waferScaleDraft.min} placeholder="Enter value" onChange={(event) => updateWaferColorThreshold("min", "waferColorScaleMin", event.target.value)} onBlur={() => restoreEmptyWaferScaleDraft("min", effectiveWaferColorRange?.min)} /></label>
                       <label className="wafer-scale-control medium"><span><i aria-hidden="true" />Scale Midpoint</span><input type="number" step="any" value={waferScaleDraft.mid} placeholder="Enter value" onChange={(event) => updateWaferColorThreshold("mid", "waferColorScaleMid", event.target.value)} onBlur={() => restoreEmptyWaferScaleDraft("mid", effectiveWaferColorRange?.mid)} /></label>
                       <label className="wafer-scale-control high"><span><i aria-hidden="true" />Scale Max</span><input type="number" step="any" value={waferScaleDraft.max} placeholder="Enter value" onChange={(event) => updateWaferColorThreshold("max", "waferColorScaleMax", event.target.value)} onBlur={() => restoreEmptyWaferScaleDraft("max", effectiveWaferColorRange?.max)} /></label>
@@ -4671,11 +4816,63 @@ export default function App() {
 </> : null}
 
           {activeTab === "overview" ? <OverviewPanel datasets={[...allRemoteLibraryDatasets.map((d) => ({ ...d, overviewKey: `github:${d.id}`, overviewSource: "github" })), ...currentDatasetRows.map((d) => ({ ...d, overviewKey: `local:${d.id}`, overviewSource: "local" }))]} onLoad={(d) => d.overviewSource === "github" ? loadBundledDataset(d, "dataset") : loadDataset(d)} currentDataset={currentDatasetMeta} currentReview={buildReviewedAnalyticsPayload(reportState, includedPropagationChipIds, propagationChipIds, sourceMeta).analyticsReview} dies={metrics.propagation.byChip} excludedIds={propagationChipIds.filter((id) => !includedPropagationChipIds.includes(id)).map(String)} /> : null}
-          {activeTab === "datasets" ? <DatasetLibraryPanel sourceMeta={sourceMeta} currentDatasetMeta={currentDatasetMeta} currentDatasetNamingDraft={datasetNamingDraft} onCurrentDatasetNamingChange={updateCurrentDatasetNaming} onResetCurrentDatasetNaming={() => resetCurrentDatasetNaming()} onApplyCurrentNamingToLoadedSnapshot={applyCurrentNamingToLoadedSnapshot} canApplyCurrentNamingToLoadedSnapshot={Boolean(selectedLocalDatasetId(quickDatasetSelection))} statusMessage={statusMessage} githubConfig={githubConfig} onGithubConfigChange={updateGithubConfig} onSaveGithubConfig={saveGithubConfig} onRefreshLibrary={() => { refreshRemoteLibrary(); }} remoteLibraryStatus={remoteLibraryStatus} remoteDatasets={remoteLibraryDatasets} selectedPublishedDataset={selectedPublishedDataset} publishedDatasetDraft={publishedDatasetDraft} onSelectPublishedDataset={selectPublishedDatasetForEdit} onPublishedDatasetDraftChange={updatePublishedDatasetDraft} onSavePublishedDatasetMetadata={savePublishedDatasetMetadata} isSavingPublishedDataset={isSavingPublishedDataset} onDeletePublishedDataset={deletePublishedDataset} deletingPublishedDatasetId={deletingPublishedDatasetId} loadedGithubDataset={loadedGithubDataset} currentPublishedDatasetReview={currentPublishedDatasetReview} canSaveCurrentReviewToPublishedDataset={canSaveCurrentReviewToPublishedDataset} localDatasets={currentDatasetRows} onSaveCurrentDataset={saveCurrentDataset} onClearWorkspace={clearWorkspace} onLoadRemoteDataset={(dataset) => loadBundledDataset(dataset, "dataset")} onLoadLocalDataset={loadDataset} onDeleteLocalDataset={deleteDataset} onPublishLocalDataset={publishDatasetToGithub} onImportProjectPackage={importProjectPackage} onExportSinglePackage={exportSingleDatasetPackage} onExportProjectPackage={exportProjectPackage} onExportSelectedPackage={exportSelectedDatasetPackage} onExportAllPackages={exportAllDatasetPackages} isImportingProjectPackage={isImportingProjectPackage} exportingPackageKey={exportingProjectPackageId} loadingBundledId={loadingBundledId} publishingDatasetId={publishingDatasetId} /> : null}
+          {(activeTab === "datasets" || advancedSnapshots) ? (
+            <DatasetLibraryPanel
+              key={advancedSnapshots ? snapshotType : "standard"}
+              advancedType={advancedSnapshots ? snapshotType : ""}
+              onChangeType={(type) => { setSnapshotType(type); setSelectedPublishedDatasetId(""); }}
+              onOpenAnalysis={updateTab}
+              electricalAvailable={electricalAvailable}
+              onUseElectrical={() => {
+                if (!electricalSnapshotRef.current?.prepare()) updateTab("electrical");
+              }}
+              sourceMeta={sourceMeta}
+              currentDatasetMeta={snapshotReady ? currentDatasetMeta : null}
+              currentDatasetNamingDraft={datasetNamingDraft}
+              onCurrentDatasetNamingChange={updateCurrentDatasetNaming}
+              onResetCurrentDatasetNaming={() => resetCurrentDatasetNaming()}
+              onApplyCurrentNamingToLoadedSnapshot={applyCurrentNamingToLoadedSnapshot}
+              canApplyCurrentNamingToLoadedSnapshot={Boolean(selectedLocalDatasetId(quickDatasetSelection))}
+              statusMessage={statusMessage}
+              githubConfig={githubConfig}
+              onGithubConfigChange={updateGithubConfig}
+              onSaveGithubConfig={saveGithubConfig}
+              onRefreshLibrary={() => { refreshRemoteLibrary(); }}
+              remoteLibraryStatus={remoteLibraryStatus}
+              remoteDatasets={advancedSnapshots ? remoteLibraryDatasets.filter(matchesSnapshotType) : remoteLibraryDatasets}
+              selectedPublishedDataset={selectedPublishedDataset && matchesSnapshotType(selectedPublishedDataset) ? selectedPublishedDataset : null}
+              publishedDatasetDraft={publishedDatasetDraft}
+              onSelectPublishedDataset={selectPublishedDatasetForEdit}
+              onPublishedDatasetDraftChange={updatePublishedDatasetDraft}
+              onSavePublishedDatasetMetadata={savePublishedDatasetMetadata}
+              isSavingPublishedDataset={isSavingPublishedDataset}
+              onDeletePublishedDataset={deletePublishedDataset}
+              deletingPublishedDatasetId={deletingPublishedDatasetId}
+              loadedGithubDataset={loadedGithubDataset}
+              currentPublishedDatasetReview={currentPublishedDatasetReview}
+              canSaveCurrentReviewToPublishedDataset={canSaveCurrentReviewToPublishedDataset}
+              localDatasets={snapshotRows}
+              onSaveCurrentDataset={saveCurrentDataset}
+              onClearWorkspace={clearWorkspace}
+              onLoadRemoteDataset={(dataset) => loadBundledDataset(dataset, "dataset")}
+              onLoadLocalDataset={loadDataset}
+              onDeleteLocalDataset={deleteDataset}
+              onPublishLocalDataset={publishDatasetToGithub}
+              onImportProjectPackage={importProjectPackage}
+              onExportSinglePackage={exportSingleDatasetPackage}
+              onExportProjectPackage={(dataset) => exportProjectPackage(dataset, snapshotRows)}
+              onExportSelectedPackage={exportSelectedDatasetPackage}
+              onExportAllPackages={() => exportAllDatasetPackages(snapshotRows)}
+              isImportingProjectPackage={isImportingProjectPackage}
+              exportingPackageKey={exportingProjectPackageId}
+              loadingBundledId={loadingBundledId}
+              publishingDatasetId={publishingDatasetId}
+            />
+          ) : null}
           {activeTab === "manual-conversion" ? <ManualConversionPanel defaultLaunchPowerDbm={sourceMeta.launchPowerDbm ?? appSettings.launchPowerDbm} /> : null}
           {activeTab === "manual-conversion-advanced" ? <ManualConversionPanel defaultLaunchPowerDbm={sourceMeta.launchPowerDbm ?? appSettings.launchPowerDbm} advanced /> : null}
           {activeTab === "manual-conversion-insertion" ? <InsertionConversionPanel defaultLaunchPowerDbm={sourceMeta.launchPowerDbm ?? appSettings.launchPowerDbm} /> : null}
-          {activeTab === "comparison" ? <ComparisonLibraryPanel remoteDatasets={allRemoteLibraryDatasets} localDatasets={currentDatasetRows} sourceMeta={sourceMeta} waferTemplate={currentWaferTemplate} /> : null}
+          {activeTab === "comparison" ? <ComparisonLibraryPanel remoteDatasets={allRemoteLibraryDatasets} localDatasets={currentDatasetRows} sourceMeta={sourceMeta} loadBundle={fetchBundledDatasetBundle} /> : null}
           {activeTab === "ai-diagnostics" ? (
             <AiDiagnosticsPanel
               datasetLabel={currentDatasetMeta?.label || sourceMeta.name || "Current wafer dataset"}

@@ -25,6 +25,10 @@ Top-level docs:
 
 Version-specific docs:
 
+- [v0.10.0 features](releases/v0.10.0/FEATURES.md) — advanced snapshots and wafer layout restoration
+- [v0.10.0 changelog](releases/v0.10.0/CHANGELOG.md)
+- [v0.10.0 release checklist](releases/v0.10.0/RELEASE_CHECKLIST.md)
+
 - `docs/releases/v0.9.0/FEATURES.md` — electrical analysis, per-chip propagation review and independent-groups ANOVA
 - `docs/releases/v0.9.0/CHANGELOG.md`
 - `docs/releases/v0.9.0/RELEASE_CHECKLIST.md`

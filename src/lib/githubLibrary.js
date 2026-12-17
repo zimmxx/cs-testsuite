@@ -1,3 +1,5 @@
+import { datasetWaferTemplate } from "./waferTemplates.js";
+import { readElectricalProject } from "./electricalAnalysis.js";
 import { computePropagationLoss } from "./analysis";
 import { normalizeWaveguideExclusions } from "./propagationReview.js";
 import { normalizeTestTeamApproval } from "./datasetReview";
@@ -9,8 +11,20 @@ export const GITHUB_LIBRARY_MANIFEST_V2_PATH = "public/sample-data/wst/library-i
 export const GITHUB_LIBRARY_ANALYTICS_PATH = "public/sample-data/wst/library-analytics.json";
 
 export async function readGithubMeasurementCatalogue(config) {
+  async function readIndex(path) {
+    try {
+      return await githubJson(config, path, true);
+    } catch (error) {
+      if (config.token || !config.branch) throw error;
+      // Public catalogue reads can still work when anonymous API requests are rate limited.
+      const base = [config.owner, config.repo, ...config.branch.split("/")].map(encodeURIComponent).join("/");
+      const response = await fetch(`https://raw.githubusercontent.com/${base}/${path}`, { cache: "no-store" });
+      if (!response.ok) throw error;
+      return { data: await response.json() };
+    }
+  }
   const [v2, analytics] = await Promise.all([
-    githubJson(config, GITHUB_LIBRARY_MANIFEST_V2_PATH, true),
+    readIndex(GITHUB_LIBRARY_MANIFEST_V2_PATH),
     githubJson(config, GITHUB_LIBRARY_ANALYTICS_PATH, true).catch(() => null)
   ]);
   const manifest = v2 ?? await githubJson(config, GITHUB_LIBRARY_MANIFEST_PATH);
@@ -44,13 +58,20 @@ export const DATASET_BUILDING_BLOCK_OPTIONS = [
   "RIB_Grating_Coupler",
   "STRIP_Grating_Coupler",
   "RIB_Spiral",
-  "STRIP_Spiral"
+  "STRIP_Spiral",
+  "MZI_Heater",
+  "Electrical_Device",
+  "Ring_Resonator",
+  "Directional_Coupler",
+  "Other_Device"
 ];
 export const DATASET_MEASUREMENT_TYPE_OPTIONS = [
   "PropagationLoss",
   "CouplingLoss",
   "InsertionLoss",
-  "InsertionLossCutback"
+  "InsertionLossCutback",
+  "HeaterEfficiency",
+  "ElectricalIV"
 ];
 
 const CANONICAL_FOLDER_FIELDS = [
@@ -104,6 +125,13 @@ export function normalizeDatasetSlot(value) {
   return match ? `Slot${Number(match[1])}` : "";
 }
 
+function datasetBlock(value, type) {
+  const preset = controlledValue(value, DATASET_BUILDING_BLOCK_OPTIONS);
+  if (preset) return preset;
+  const name = String(value || "").trim();
+  return Object.hasOwn(DEVICE_FOLDERS, type) && /^[a-z0-9]+(?:_[a-z0-9]+)*$/i.test(name) ? name : "";
+}
+
 export function buildCanonicalDatasetFolderName(fields = {}) {
   const normalized = {
     projectName: normalizeDatasetProject(fields.projectName),
@@ -111,12 +139,15 @@ export function buildCanonicalDatasetFolderName(fields = {}) {
     slot: normalizeDatasetSlot(fields.slot),
     processStep: normalizeProcessStep(fields.processStep),
     opticalMode: controlledValue(fields.opticalMode, DATASET_OPTICAL_MODE_OPTIONS),
-    buildingBlockLabel: controlledValue(fields.buildingBlockLabel, DATASET_BUILDING_BLOCK_OPTIONS),
+    buildingBlockLabel: datasetBlock(fields.buildingBlockLabel, fields.measurementType),
     measurementType: controlledValue(fields.measurementType, DATASET_MEASUREMENT_TYPE_OPTIONS),
     alignmentMode: controlledValue(fields.alignmentMode, DATASET_ALIGNMENT_MODE_OPTIONS)
   };
-  return CANONICAL_FOLDER_FIELDS.every((field) => normalized[field])
-    ? CANONICAL_FOLDER_FIELDS.map((field) => normalized[field]).join("_")
+  const fieldsToUse = normalized.measurementType === "ElectricalIV"
+    ? CANONICAL_FOLDER_FIELDS.filter((key) => key !== "alignmentMode" && key !== "opticalMode")
+    : CANONICAL_FOLDER_FIELDS;
+  return fieldsToUse.every((field) => normalized[field])
+    ? fieldsToUse.map((field) => normalized[field]).join("_")
     : "";
 }
 
@@ -126,10 +157,10 @@ export function validateCanonicalDatasetIdentity(fields = {}) {
   if (!controlledValue(fields.platformLabel, DATASET_PLATFORM_OPTIONS)) missing.push("platform");
   if (!normalizeDatasetSlot(fields.slot)) missing.push("slot (for example Slot5)");
   if (!normalizeProcessStep(fields.processStep)) missing.push("process step");
-  if (!controlledValue(fields.opticalMode, DATASET_OPTICAL_MODE_OPTIONS)) missing.push("optical mode");
-  if (!controlledValue(fields.buildingBlockLabel, DATASET_BUILDING_BLOCK_OPTIONS)) missing.push("building block");
+  if (fields.measurementType !== "ElectricalIV" && !controlledValue(fields.opticalMode, DATASET_OPTICAL_MODE_OPTIONS)) missing.push("optical mode");
+  if (!datasetBlock(fields.buildingBlockLabel, fields.measurementType)) missing.push("building block");
   if (!controlledValue(fields.measurementType, DATASET_MEASUREMENT_TYPE_OPTIONS)) missing.push("measurement type");
-  if (!controlledValue(fields.alignmentMode, DATASET_ALIGNMENT_MODE_OPTIONS)) missing.push("alignment mode");
+  if (fields.measurementType !== "ElectricalIV" && !controlledValue(fields.alignmentMode, DATASET_ALIGNMENT_MODE_OPTIONS)) missing.push("alignment mode");
   return { valid: missing.length === 0, missing };
 }
 
@@ -182,10 +213,12 @@ function inferProjectToken(projectName, joined) {
   const explicit = slugify(projectName);
   if (/^MPW\d+_Rerun(?:_[A-Za-z0-9]+)+$/i.test(explicit)) return explicit;
   if (/^(?:DEV|BSPK)_[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*$/.test(explicit)) return explicit;
+  if (/^MPW\d+(?:_[A-Z0-9]+)+$/i.test(explicit)) return explicit;
   const explicitMpw = explicit.match(/^MPW0*(\d+)/i);
   if (explicitMpw) return `MPW${Number(explicitMpw[1])}`;
   if (/\bPIC\s*BOOTCAMP\b|\bPICBOOTCAMP\b/i.test(joined)) return "DEV_PICBOOTCAMP";
   if (/(?:^|[^A-Z0-9])MIT(?:$|[^A-Z0-9])/i.test(joined)) return "DEV_MIT";
+  if (/(?:^|[^A-Z0-9])MPW47[_ -]DT(?=$|[^A-Z0-9])/i.test(joined)) return "MPW47_DT";
   const detectedMpw = joined.match(/(?:^|[^A-Z0-9])MPW\s*[_-]?\s*0*(\d+)(?=$|[^0-9])/i);
   return detectedMpw ? `MPW${Number(detectedMpw[1])}` : "Measurement";
 }
@@ -227,6 +260,9 @@ function inferPlatform(sourceMeta = {}, rows = [], projectName = "", waferName =
 
 function inferMeasurementType(sourceMeta = {}, rows = [], projectName = "", waferName = "") {
   const explicit = String(sourceMeta.measurementType || "");
+  if (explicit === "ElectricalIV" || sourceMeta.electricalProject) return "ElectricalIV";
+  if (explicit === "HeaterEfficiency" || rows[0]?.metric_family === "heater") return "HeaterEfficiency";
+  if (rows[0]?.metric_family === "insertion" && !explicit) return "InsertionLoss";
   if (/insertion.*cutback|cutback/i.test(explicit)) return "InsertionLossCutback";
   if (/coupling/i.test(explicit)) return "CouplingLoss";
   if (/insertion|\bil\b/i.test(explicit)) return "InsertionLoss";
@@ -295,16 +331,19 @@ export function inferDatasetIdentity({ projectName = "", waferName = "", sourceM
   const tokens = inferDatasetTokens(projectName, waferName, sourceMeta, rows);
   const chipIds = unique(rows.map((row) => row.chip_id));
   const waveguides = unique(rows.map((row) => row.waveguide_id));
-  const sourceNames = unique(rows.map((row) => row.source_name));
+  const sourceNames = unique(rows.map((row) => row.source_name || row.__source_name));
   const wavelength = summarizeWavelength(rows);
-  const label = `${tokens.mpw} ${tokens.slot} ${titleizeToken(tokens.waveguideType)} ${tokens.mode === "manual" ? "Manual" : "WST"} Raw Data`;
+  const measurementType = inferMeasurementType(sourceMeta, rows, projectName, waferName);
+  const analysis = SNAPSHOT_ANALYSES.find((item) => item.type === measurementType);
+  const label = Object.hasOwn(DEVICE_FOLDERS, measurementType)
+    ? `${tokens.mpw} ${tokens.slot} ${analysis.title}`
+    : `${tokens.mpw} ${tokens.slot} ${titleizeToken(tokens.waveguideType)} ${tokens.mode === "manual" ? "Manual" : "WST"} Raw Data`;
   const folderName = `${tokens.mpw}_${tokens.slot}_${tokens.waveguideType}_${tokens.mode}_data`;
   const projectLabel = tokens.mpw !== "Measurement"
     ? tokens.mpw
     : projectName || `${tokens.mpw}_${tokens.slot}_${titleizeToken(tokens.waveguideType).replace(/\s+/g, "_")}`;
   const waferLabel = waferName || unique(rows.map((row) => row.wafer_label))[0] || `${tokens.mpw}_${tokens.slot}_${tokens.waveguideType}`;
   const platform = inferPlatform(sourceMeta, rows, projectName, waferName);
-  const measurementType = inferMeasurementType(sourceMeta, rows, projectName, waferName);
   const waveguideType = inferWaveguideType(sourceMeta, rows, projectName, waferName);
   const buildingBlock = inferBuildingBlock(sourceMeta, rows, projectName, waferName);
   const opticalMode = inferOpticalMode(sourceMeta, rows, projectName, waferName);
@@ -336,7 +375,8 @@ export function inferDatasetIdentity({ projectName = "", waferName = "", sourceM
     platformId: platform.id,
     platformLabel: platform.label,
     buildingBlockId: buildingBlock.id,
-    buildingBlockLabel: buildingBlock.label,
+    buildingBlockLabel: measurementType === "ElectricalIV" ? "Electrical_Device"
+      : measurementType === "HeaterEfficiency" ? "MZI_Heater" : buildingBlock.label,
     measurementType,
     opticalMode,
     alignmentMode,
@@ -355,8 +395,8 @@ export function applyDatasetNamingOverrides(identity, namingOverrides = {}) {
     ? normalizeProcessStep(namingOverrides.processStep)
     : identity.processStep;
   const nextPlatformLabel = controlledValue(namingOverrides.platformLabel, DATASET_PLATFORM_OPTIONS) || identity.platformLabel;
-  const nextBuildingBlockLabel = controlledValue(namingOverrides.buildingBlockLabel, DATASET_BUILDING_BLOCK_OPTIONS) || identity.buildingBlockLabel;
   const nextMeasurementType = controlledValue(namingOverrides.measurementType, DATASET_MEASUREMENT_TYPE_OPTIONS) || identity.measurementType;
+  const nextBuildingBlockLabel = normalizeOverrideText(namingOverrides.buildingBlockLabel, identity.buildingBlockLabel);
   const nextOpticalMode = controlledValue(namingOverrides.opticalMode, DATASET_OPTICAL_MODE_OPTIONS) || identity.opticalMode;
   const nextAlignmentMode = controlledValue(namingOverrides.alignmentMode, DATASET_ALIGNMENT_MODE_OPTIONS) || identity.alignmentMode;
   const canonicalFolderName = buildCanonicalDatasetFolderName({
@@ -697,6 +737,7 @@ export function buildDatasetMetadata(dataset, identity, traceFiles, routeConfig,
   const measurementDate = getDatasetMeasurementDate(dataset);
   return {
     schemaVersion: 4,
+    waferTemplate: datasetWaferTemplate(dataset),
     datasetId: identity.id,
     label: identity.label,
     projectName: identity.projectName,
@@ -1073,6 +1114,7 @@ export function buildUpdatedPublishedDatasetManifestEntry(dataset, namingOverrid
 
   return {
     ...dataset,
+    waferTemplate: metadata.waferTemplate || dataset.waferTemplate,
     label: nextLabel,
     projectName: nextProjectName,
     slot: nextSlot,
@@ -1257,14 +1299,16 @@ async function commitMeasurementCatalogue(config, id, prepare) {
 export async function publishDatasetPackageToGithub({ packageData, ...config }) {
   const { owner, repo, branch } = config;
   const { identity } = packageData;
-  const folder = `public/sample-data/wst/${identity.folderName}`;
+  const folder = `public/${packageData.manifestEntry.folder || `sample-data/wst/${identity.folderName}`}`;
   const files = [
     ...packageData.traceFiles.map((file) => ({ path: `${folder}/${file.fileName}`, content: file.content })),
     { path: `${folder}/README.md`, content: packageData.readme },
     { path: `${folder}/${packageData.metadataFileName}`, content: packageData.metadataContent },
-    { path: `${folder}/${packageData.configFileName}`, content: packageData.configContent },
-    { path: `${folder}/${packageData.legacyConfigFileName}`, content: packageData.legacyConfigContent },
-    { path: `${folder}/${packageData.filenameManifestFileName}`, content: packageData.filenameManifestContent }
+    ...(packageData.configFileName ? [
+      { path: `${folder}/${packageData.configFileName}`, content: packageData.configContent },
+      { path: `${folder}/${packageData.legacyConfigFileName}`, content: packageData.legacyConfigContent },
+      { path: `${folder}/${packageData.filenameManifestFileName}`, content: packageData.filenameManifestContent }
+    ] : [])
   ];
   const result = await commitMeasurementCatalogue(config, datasetId(packageData.manifestEntry), () => ({
     files,
@@ -1310,6 +1354,149 @@ export async function deletePublishedDatasetFromGithub({ dataset, ...config }) {
   });
 }
 
+const DEVICE_FOLDERS = {
+  InsertionLoss: "wst-insertion",
+  HeaterEfficiency: "wst-heater",
+  ElectricalIV: "wst-electrical"
+};
+
+export const SNAPSHOT_ANALYSES = [
+  { type: "PropagationLoss", title: "Propagation loss", tab: "propagation" },
+  { type: "InsertionLoss", title: "Insertion loss", tab: "insertion" },
+  { type: "HeaterEfficiency", title: "Heater efficiency", tab: "heater" },
+  { type: "ElectricalIV", title: "Electrical analysis", tab: "electrical" }
+];
+
+export function snapshotFamily(dataset = {}) {
+  const type = dataset.namingOverrides?.measurementType || dataset.display?.measurementType ||
+    dataset.measurementType || dataset.sourceMeta?.measurementType;
+  // Legacy coupling and cutback runs use the propagation trace format.
+  return Object.hasOwn(DEVICE_FOLDERS, type) ? type : "PropagationLoss";
+}
+
+export function snapshotFolder(type) {
+  return "sample-data/" + (Object.hasOwn(DEVICE_FOLDERS, type) ? DEVICE_FOLDERS[type] : "wst");
+}
+
+const DEVICE_SETTINGS = [
+  "defaultMetricFamily", "defaultWavelengthNm", "launchPowerDbm", "traceInputUnit",
+  "buildingBlock", "propagationTargetWavelengthNm", "insertionTraceMap", "insertionDeviceType",
+  "heaterTrackingWavelengthNm", "heaterPeakProminenceDb", "heaterCurrentUnit",
+  "heaterShiftDirection", "electricalProject"
+];
+
+function deviceSettings(source) {
+  return Object.fromEntries(DEVICE_SETTINGS.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));
+}
+
+export function electricalSnapshotProject(rows, sourceMeta) {
+  const project = {
+    ...sourceMeta.electricalProject,
+    files: rows.map(({ fileName, text }) => ({ fileName, text }))
+  };
+  readElectricalProject(project);
+  return project;
+}
+
+function buildDevicePackage(dataset, identity) {
+  const rows = dataset.rawRows;
+  if (!rows?.length) throw new Error("Load a measurement before publishing.");
+  const source = dataset.sourceMeta || {};
+  const type = identity.measurementType;
+  const folder = `${snapshotFolder(type)}/${identity.folderName}`;
+  if (type === "ElectricalIV") {
+    electricalSnapshotProject(rows, source);
+    identity.opticalMode = "";
+    identity.alignmentMode = "";
+  }
+  identity.legacyFolder = folder;
+  const traceFiles = [];
+  // Store constants once per chunk so long spectra don't repeat the same metadata for every wavelength.
+  const blockSize = type === "InsertionLoss" ? 5000 : 1;
+  for (let start = 0; start < rows.length; start += blockSize) {
+    const chunk = rows.slice(start, start + blockSize);
+    const shared = Object.create(null);
+    const columns = [];
+    if (type === "InsertionLoss") {
+      const keys = new Set(chunk.flatMap((row) => Object.keys(row)));
+      for (const key of keys) {
+        const value = chunk[0][key];
+        if (value !== undefined && chunk.every((row) => row[key] === value)) {
+          shared[key] = value;
+        } else columns.push(key);
+      }
+    }
+    const data = type === "InsertionLoss"
+      ? { shared, columns, values: chunk.map((row) => columns.map((key) => row[key])) }
+      : chunk;
+    traceFiles.push({
+      fileName: `measurements-${String(traceFiles.length + 1).padStart(4, "0")}.json`,
+      content: JSON.stringify(data) + "\n"
+    });
+  }
+  const metadata = {
+    ...identity, datasetId: identity.id, schemaVersion: 5, storageFormat: "measurement-rows-v1",
+    measurementDate: dataset.measurementDate, publishedDate: dataset.publishedDate,
+    platform: identity.platformLabel, buildingBlock: identity.buildingBlockLabel,
+    waferTemplate: datasetWaferTemplate(dataset), columnMap: dataset.columnMap || {},
+    settings: deviceSettings(source), files: traceFiles.map((file) => file.fileName)
+  };
+  const entry = {
+    ...buildDatasetManifestEntryV2(identity, traceFiles, null, null, metadata),
+    schemaVersion: 5, librarySchemaVersion: 5, storageFormat: metadata.storageFormat,
+    folder, traceFolder: folder, configFile: null, filenameManifest: null,
+    waferTemplate: metadata.waferTemplate, traceCount: identity.sourceCount
+  };
+  const readme = [
+    `# ${identity.label}`, "", `Measurement date: ${dataset.measurementDate}`,
+    `Wafer template: ${metadata.waferTemplate.waferTemplateName}`, "",
+    "Load via Quick Load Dataset. Read the JSON parts in metadata.files order.",
+    "metadata.json contains the column mapping, acquisition settings and wafer template.",
+    type === "ElectricalIV" ? "Each row preserves the original I–V file text (V, A)."
+      : type === "HeaterEfficiency" ? "Rows contain parsed heater sweeps and summaries (nm, dB, V, mA, mW)."
+      : "Each spectrum part stores shared fields once. Pair columns with each values array and merge with shared to restore each measurement."
+  ].join("\n");
+  return {
+    identity, traceFiles, readme, metadata, manifestEntry: entry, manifestEntryV2: entry,
+    metadataFileName: "metadata.json", metadataContent: JSON.stringify(metadata, null, 2) + "\n"
+  };
+}
+
+export function restoreDeviceBundle(definition, metadata, chunks) {
+  if (metadata?.storageFormat !== "measurement-rows-v1" || metadata.datasetId !== definition.id ||
+      metadata.measurementType !== definition.measurementType ||
+      JSON.stringify(metadata.files) !== JSON.stringify(definition.files) ||
+      !Array.isArray(metadata.files) || chunks.length !== metadata.files.length) {
+    throw new Error("Measurement files and metadata disagree. Refresh the catalogue and retry.");
+  }
+  const rows = chunks.flatMap((chunk) => {
+    if (metadata.measurementType !== "InsertionLoss") {
+      if (!Array.isArray(chunk)) throw new Error("Invalid measurement rows.");
+      return chunk;
+    }
+    const { shared, columns, values } = chunk;
+    if (!shared || !Array.isArray(columns) || !Array.isArray(values)) throw new Error("Invalid insertion spectrum.");
+    return values.map((point) => {
+      if (!Array.isArray(point) || point.length !== columns.length) throw new Error("Incomplete insertion point.");
+      return { ...shared, ...Object.fromEntries(columns.map((key, index) => [key, point[index]])) };
+    });
+  });
+  if (!rows.length || rows.length !== metadata.rowCount || rows.some((row) => !row || typeof row !== "object" || Array.isArray(row))) {
+    throw new Error("The saved measurement is incomplete.");
+  }
+  const sourceMeta = {
+    ...deviceSettings(metadata.settings || {}), ...datasetWaferTemplate(definition, metadata),
+    name: definition.label, type: definition.sourceType, measurementType: metadata.measurementType,
+    buildingBlock: metadata.settings?.buildingBlock ?? metadata.buildingBlock, stepDescription: metadata.stepDescription,
+    testTeamComments: metadata.testTeamComments, testTeamApproval: metadata.testTeamApproval
+  };
+  if (metadata.measurementType === "ElectricalIV") electricalSnapshotProject(rows, sourceMeta);
+  return {
+    rows, sourceMeta, metadata, fileNames: definition.files, columnMap: metadata.columnMap || {},
+    projectName: metadata.projectName, waferName: metadata.waferName, routeConfig: null
+  };
+}
+
 export function buildGithubDatasetPackage(dataset) {
   const measurementDate = getDatasetMeasurementDate(dataset);
   if (!measurementDate) {
@@ -1340,6 +1527,13 @@ export function buildGithubDatasetPackage(dataset) {
   identity.label = canonicalFolderName;
   identity.id = slugify(canonicalFolderName).toLowerCase();
   identity.legacyFolder = `sample-data/wst/${canonicalFolderName}`;
+  const source = publishDataset.sourceMeta || {};
+  if (Boolean(source.electricalProject) !== (identity.measurementType === "ElectricalIV")) {
+    throw new Error("Use the Electrical Analysis workspace for electrical I–V datasets.");
+  }
+  const heater = source.measurementType === "HeaterEfficiency" || publishDataset.rawRows?.[0]?.metric_family === "heater";
+  if (heater !== (identity.measurementType === "HeaterEfficiency")) throw new Error("Check the heater dataset measurement type.");
+  if (Object.hasOwn(DEVICE_FOLDERS, identity.measurementType)) return buildDevicePackage(publishDataset, identity);
   // Snapshots retain original upload rows. Normalize them here so column mappings
   // and per-file source names are honoured when the package is built.
   const rawRows = publishDataset.rawRows || [];
@@ -1358,6 +1552,8 @@ export function buildGithubDatasetPackage(dataset) {
   const filenameManifestContent = buildFilenameManifest(traceFiles);
   const manifestEntry = buildDatasetManifestEntry(identity, traceFiles, routeConfig, waveguideConfig, metadata);
   const manifestEntryV2 = buildDatasetManifestEntryV2(identity, traceFiles, routeConfig, waveguideConfig, metadata);
+  manifestEntry.waferTemplate = metadata.waferTemplate;
+  manifestEntryV2.waferTemplate = metadata.waferTemplate;
   return {
     identity,
     traceFiles,

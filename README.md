@@ -48,21 +48,15 @@ Live deployment:
 - Keep the project easy to maintain locally and on GitHub
 - Standardize measurement file naming for long-term dataset reuse
 
-## Current Release
+## Proposed release v0.10.0
 
-- App version: `v0.9.0` (proposed; pending PR review and merge)
-- Prepared: `2026-11-17`
-- Focus: electrical analysis and reproducible per-chip propagation fit review
+Prepared 17 December 2026 for review.
 
-Key updates in this release:
+Open **Library → Dataset Snapshots (Advanced)** to browse, save and publish propagation loss, insertion loss, heater efficiency and electrical I–V measurements. The page shows the destination before publishing. The original Dataset Snapshots page still lists all analyses together.
 
-- Import two-column voltage/current sweeps using `_Chip#_D#` filenames and inspect electrical results by run, chip and device
-- Choose comparison curves, visible graphs and CSV export scope; click figure legends to hide/show or isolate curves
-- Apply electrical fit settings to one device or all loaded devices; retain original data in local saves and project JSON
-- Exclude faulty waveguides separately for each chip without renumbering or changing assigned lengths; retain exclusions in metadata and portable snapshots
-- Compare independent propagation-loss groups using saved reviews or grouped CSV; inspect distributions, ANOVA and adjusted pairwise results, and export the study as CSV/JSON
+Dataset loads now restore the saved wafer layout. Older MPW47_DT runs use MPW47_DT_Wafer_v1 when no template was recorded. Other runs default to StandardWaferMPW_v1.
 
-See the [v0.9.0 feature guide](docs/releases/v0.9.0/FEATURES.md), [change log](docs/releases/v0.9.0/CHANGELOG.md) and [release checklist](docs/releases/v0.9.0/RELEASE_CHECKLIST.md). The [CD-SEM import guide](docs/releases/v0.8.0/FEATURES.md) remains available. App release numbers and database revision numbers are separate.
+See the [feature guide](docs/releases/v0.10.0/FEATURES.md), [changelog](docs/releases/v0.10.0/CHANGELOG.md), [release checklist](docs/releases/v0.10.0/RELEASE_CHECKLIST.md) and [version history](docs/PROJECT_VERSION_HISTORY.md). The app version is independent of database revisions.
 
 ## Tech Stack
 
@@ -174,9 +168,9 @@ On push to `main`, GitHub Actions:
 - [Local Git and GitHub Workflow](docs/LOCAL_GIT_GITHUB_WORKFLOW.md)
 - [Versioning and Documentation Guide](docs/VERSIONING_AND_DOCUMENTATION.md)
 - [Dataset and Filename Standard](docs/DATASET_FILENAME_STANDARD.md)
-- [Release Features: v0.8.0](docs/releases/v0.8.0/FEATURES.md)
-- [Release Changelog: v0.8.0](docs/releases/v0.8.0/CHANGELOG.md)
-- [Release Checklist: v0.8.0](docs/releases/v0.8.0/RELEASE_CHECKLIST.md)
+- [Release Features: v0.10.0](docs/releases/v0.10.0/FEATURES.md)
+- [Release Changelog: v0.10.0](docs/releases/v0.10.0/CHANGELOG.md)
+- [Release Checklist: v0.10.0](docs/releases/v0.10.0/RELEASE_CHECKLIST.md)
 - [Release Features: v0.7.0](docs/releases/v0.7.0/FEATURES.md)
 - [Release Changelog: v0.7.0](docs/releases/v0.7.0/CHANGELOG.md)
 - [Release Checklist: v0.7.0](docs/releases/v0.7.0/RELEASE_CHECKLIST.md)

@@ -4,7 +4,21 @@ This file tracks the development history of the Wafer Post-Processing Suite from
 
 **Created and maintained by:** Aiman Hazim Shafizam — Research Technician, Testing and Characterisation, CORNERSTONE
 
-## Latest prepared release — 2026-09-23
+## v0.10.0 — Advanced dataset snapshots
+
+Prepared 17 December 2026. Pending review.
+
+- Added a filtered snapshot library with separate GitHub storage for insertion, heater and electrical measurements.
+- Restored dataset wafer templates and corrected chip positioning in analysis and comparison views.
+- Added GitHub search, collapsible sections, scoped exports and publication guidance.
+
+[Features](releases/v0.10.0/FEATURES.md) · [Changelog](releases/v0.10.0/CHANGELOG.md) · [Verification](releases/v0.10.0/RELEASE_CHECKLIST.md)
+
+## v0.9.0 — Electrical and propagation analysis
+
+The [v0.9.0 release](releases/v0.9.0/CHANGELOG.md) introduced electrical I–V analysis, per-chip waveguide exclusions and independent-group ANOVA. Subsequent work on main added [atomic dataset publishing](https://github.com/zimmxx/cs-testsuite/tree/main/src/lib/githubLibrary.js) and [R² for propagation fits](https://github.com/zimmxx/cs-testsuite/pull/20).
+
+## Earlier release — 2026-09-23
 
 ### v0.8.0: CD-SEM Wafermap Comparison
 

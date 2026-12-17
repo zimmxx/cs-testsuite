@@ -1,3 +1,40 @@
+.snapshot-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 8px;
+}
+
+.snapshot-picker button[aria-pressed="true"], .snapshot-source .library-action-row button.snapshot-save {
+  background: var(--teal);
+  color: white;
+  border: 1px solid var(--teal);
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.snapshot-section .library-action-row button, .snapshot-source .library-action-row button { width: auto; flex: 0 1 auto; }
+.snapshot-home, .snapshot-source > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.snapshot-path { margin: 12px 0; font-size: 13px; color: var(--muted); }
+.snapshot-path code { margin-left: 6px; color: var(--text); }
+.snapshot-source {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+.snapshot-source p, .snapshot-home > p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.snapshot-section { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.snapshot-section summary { cursor: pointer; padding: 14px 16px; font-weight: 700; font-size: 15px; }
+.snapshot-section summary:hover { color: var(--blue); }
+.snapshot-section summary span { margin-left: 10px; padding: 3px 9px; border-radius: 12px; font-size: 12px; background: var(--panel-soft); }
+.snapshot-section > article.analysis-card { border: none; box-shadow: none; padding-top: 0; }
+.snapshot-section .analysis-card-head h2 { display: none; }
+.snapshot-section .analysis-card-head p { margin-top: 0; }
+
 :root {
   color-scheme: light;
   --page-bg: #f4f6fa;

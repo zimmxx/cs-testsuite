@@ -25,6 +25,10 @@ Top-level docs:
 
 Version-specific docs:
 
+- [v0.10.1 features](releases/v0.10.1/FEATURES.md) — faster dataset loading and live progress
+- [v0.10.1 changelog](releases/v0.10.1/CHANGELOG.md)
+- [v0.10.1 release checklist](releases/v0.10.1/RELEASE_CHECKLIST.md)
+
 - [v0.10.0 features](releases/v0.10.0/FEATURES.md) — advanced snapshots and wafer layout restoration
 - [v0.10.0 changelog](releases/v0.10.0/CHANGELOG.md)
 - [v0.10.0 release checklist](releases/v0.10.0/RELEASE_CHECKLIST.md)

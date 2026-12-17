@@ -4,9 +4,17 @@ This file tracks the development history of the Wafer Post-Processing Suite from
 
 **Created and maintained by:** Aiman Hazim Shafizam — Research Technician, Testing and Characterisation, CORNERSTONE
 
+## v0.10.1 — Faster dataset loading
+
+- Overlapped file downloads with metadata and route configuration requests, with up to eight measurement files in flight.
+- Reduced propagation fit time while preserving the fit results. Added a live file percentage and a calculation status.
+- Enabled revalidation of public measurement files so the browser can reuse unchanged copies.
+
+[Features](releases/v0.10.1/FEATURES.md) · [Changelog](releases/v0.10.1/CHANGELOG.md) · [Verification](releases/v0.10.1/RELEASE_CHECKLIST.md)
+
 ## v0.10.0 — Advanced dataset snapshots
 
-Prepared 17 December 2026. Pending review.
+Merged in [PR #21](https://github.com/zimmxx/cs-testsuite/pull/21) on 17 December 2026.
 
 - Added a filtered snapshot library with separate GitHub storage for insertion, heater and electrical measurements.
 - Restored dataset wafer templates and corrected chip positioning in analysis and comparison views.

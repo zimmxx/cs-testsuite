@@ -141,64 +141,65 @@ function isTwoColumnNumericLine(line) {
   return numeric(parts[0]) !== null && numeric(parts[1]) !== null;
 }
 
-function isAutomatedTraceText(text, fileName) {
-  const meta = fileNameMetadata(fileName);
+function isAutomatedTraceText(text, meta) {
   if (!meta.chipId || !meta.waveguideId) return false;
-  const firstLines = String(text || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, 5);
-  if (!firstLines.length) return false;
-  return firstLines.every(isTwoColumnNumericLine);
+  let checked = 0;
+  for (const match of String(text || "").matchAll(/[^\n]+/g)) {
+    if (!match[0].trim()) continue;
+    if (!isTwoColumnNumericLine(match[0])) return false;
+    if (++checked === 5) return true;
+  }
+  return checked > 0;
 }
 
-function parseAutomatedTraceText(text, fileName, options = {}) {
+function parseAutomatedTraceText(text, fileName, meta, options) {
   const launchPowerDbm = numeric(options.launchPowerDbm) ?? 10;
   const traceValueUnit = String(options.traceValueUnit || "watts").toLowerCase();
-  const meta = fileNameMetadata(fileName);
-  return String(text || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line, index) => {
-      const [wavelengthValue, powerValue] = line.split(/\s+/);
-      const wavelengthNm = numeric(wavelengthValue);
-      const parsedValue = numeric(powerValue);
-      const opticalPowerW = traceValueUnit === "db" ? wattsFromDbm(parsedValue) : parsedValue;
-      const opticalPowerDbm = traceValueUnit === "db" ? parsedValue : toDbmFromWatts(opticalPowerW);
-      const lossDb = opticalPowerDbm === null ? null : Math.abs(launchPowerDbm - opticalPowerDbm);
-      return {
-        __normalized: true,
-        source_name: fileName,
-        source_type: "Automated WST trace",
-        wafer_label: meta.waferLabel,
-        slot_id: meta.slotId,
-        chip_id: meta.chipId,
-        die_x: null,
-        die_y: null,
-        metric_family: "propagation",
-        block_name: meta.waveguideId || "Waveguide",
-        waveguide_type: meta.slotId ? `${meta.slotId} ${meta.waveguideFlavor}` : meta.waveguideFlavor,
-        waveguide_id: meta.waveguideId,
-        waveguide_index: meta.waveguideIndex,
-        wavelength_nm: wavelengthNm,
-        relative_length_mm: null,
-        optical_power_w: opticalPowerW,
-        optical_power_dbm: opticalPowerDbm,
-        launch_power_dbm: launchPowerDbm,
-        loss_db: lossDb,
-        transmission_db: lossDb,
-        insertion_loss_db: null,
-        heater_power_mw: null,
-        pi_power_mw: null,
-        phase_shift_pi: null,
-        current_ma: null,
-        voltage_v: null,
-        row_index: index + 1
-      };
-    })
-    .filter((row) => row.wavelength_nm !== null && (row.optical_power_w !== null || row.optical_power_dbm !== null));
+  const waveguideType = meta.slotId ? `${meta.slotId} ${meta.waveguideFlavor}` : meta.waveguideFlavor;
+  const rows = [];
+  let rowIndex = 0;
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    rowIndex += 1;
+    const [wavelengthValue, powerValue] = trimmed.split(/\s+/, 2);
+    const wavelengthNm = numeric(wavelengthValue);
+    const parsedValue = numeric(powerValue);
+    if (wavelengthNm === null || parsedValue === null) continue;
+    const opticalPowerW = traceValueUnit === "db" ? wattsFromDbm(parsedValue) : parsedValue;
+    const opticalPowerDbm = traceValueUnit === "db" ? parsedValue : toDbmFromWatts(opticalPowerW);
+    const lossDb = opticalPowerDbm === null ? null : Math.abs(launchPowerDbm - opticalPowerDbm);
+    rows.push({
+      __normalized: true,
+      source_name: fileName,
+      source_type: "Automated WST trace",
+      wafer_label: meta.waferLabel,
+      slot_id: meta.slotId,
+      chip_id: meta.chipId,
+      die_x: null,
+      die_y: null,
+      metric_family: "propagation",
+      block_name: meta.waveguideId || "Waveguide",
+      waveguide_type: waveguideType,
+      waveguide_id: meta.waveguideId,
+      waveguide_index: meta.waveguideIndex,
+      wavelength_nm: wavelengthNm,
+      relative_length_mm: null,
+      optical_power_w: opticalPowerW,
+      optical_power_dbm: opticalPowerDbm,
+      launch_power_dbm: launchPowerDbm,
+      loss_db: lossDb,
+      transmission_db: lossDb,
+      insertion_loss_db: null,
+      heater_power_mw: null,
+      pi_power_mw: null,
+      phase_shift_pi: null,
+      current_ma: null,
+      voltage_v: null,
+      row_index: rowIndex
+    });
+  }
+  return rows;
 }
 
 function numericSpectrumPairs(text) {
@@ -344,8 +345,9 @@ export function extractRowsFromWorkbook(buffer) {
 
 export function readNamedTextRows(fileName, text, options = {}) {
   const ext = fileName.split(".").pop()?.toLowerCase();
-  if ((ext === "txt" || ext === "csv") && isAutomatedTraceText(text, fileName)) {
-    return parseAutomatedTraceText(text, fileName, options);
+  if (ext === "txt" || ext === "csv") {
+    const meta = fileNameMetadata(fileName);
+    if (isAutomatedTraceText(text, meta)) return parseAutomatedTraceText(text, fileName, meta, options);
   }
 
   return parseDelimitedText(text);

@@ -9,6 +9,10 @@ const METRIC_DESCRIPTIONS = {
 };
 
 function toNumber(value) {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    return value === 0 ? 0 : value;
+  }
   if (value === null || value === undefined || value === "") return null;
   const num = Number(String(value).replace(/,/g, ""));
   return Number.isFinite(num) ? num : null;
@@ -94,68 +98,103 @@ function interpolateAtX(points, targetX) {
 
   return null;
 }
+function addWindowRow(grouped, key, row, loss) {
+  let group = grouped.get(key);
+  if (!group) {
+    group = { row, sum: 0, count: 0 };
+    grouped.set(key, group);
+  }
+  if (loss !== null) {
+    group.sum += loss;
+    group.count += 1;
+  }
+}
+
+function sampleGroupKey(row) {
+  return `${row.waveguide_id || row.relative_length_mm || row.block_name || "length"}::${row.relative_length_mm}`;
+}
+
+function windowSamples(grouped) {
+  const samples = [];
+  for (const { row, sum, count } of grouped.values()) {
+    const lengthMm = toNumber(row.relative_length_mm);
+    if (lengthMm === null || count === 0) continue;
+    samples.push({
+      ...row,
+      relative_length_mm: lengthMm,
+      transmission_db: sum / count,
+      sample_count: count
+    });
+  }
+  return samples.sort((a, b) => a.relative_length_mm - b.relative_length_mm);
+}
+
 function buildWindowAveragedSamples(rows, targetWavelengthNm, windowNm) {
-  const filtered = rows.filter((row) => {
+  const grouped = new Map();
+  for (const row of rows) {
     const wavelength = toNumber(row.wavelength_nm);
-    return wavelength !== null && Math.abs(wavelength - targetWavelengthNm) <= windowNm;
-  });
-  const grouped = groupBy(
-    filtered,
-    (row) => `${row.waveguide_id || row.relative_length_mm || row.block_name || "length"}::${row.relative_length_mm}`
-  );
-  return Array.from(grouped.values())
-    .map((items) => {
-      const lengthMm = toNumber(items[0].relative_length_mm);
-      const values = items.map(propagationLossValue).filter((value) => value !== null);
-      if (lengthMm === null || values.length === 0) return null;
-      return {
-        ...items[0],
-        relative_length_mm: lengthMm,
-        transmission_db: values.reduce((acc, value) => acc + value, 0) / values.length,
-        sample_count: values.length
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.relative_length_mm - b.relative_length_mm);
+    if (wavelength !== null && Math.abs(wavelength - targetWavelengthNm) <= windowNm) {
+      addWindowRow(grouped, sampleGroupKey(row), row, propagationLossValue(row));
+    }
+  }
+  return windowSamples(grouped);
 }
 
 function buildIntervalSpectralSeries(rows, stepNm, windowNm) {
-  const wavelengths = rows
-    .map((row) => toNumber(row.wavelength_nm))
-    .filter((value) => value !== null)
-    .sort((a, b) => a - b);
+  let minWavelength = Infinity;
+  let maxWavelength = -Infinity;
+  for (const row of rows) {
+    const wavelength = toNumber(row.wavelength_nm);
+    if (wavelength === null) continue;
+    if (wavelength < minWavelength) minWavelength = wavelength;
+    if (wavelength > maxWavelength) maxWavelength = wavelength;
+  }
 
-  if (!wavelengths.length) return [];
-
-  const minWavelength = wavelengths[0];
-  const maxWavelength = wavelengths[wavelengths.length - 1];
-  const startCenter = Math.ceil(minWavelength / stepNm) * stepNm;
   const centers = [];
-
+  const startCenter = Math.ceil(minWavelength / stepNm) * stepNm;
   for (let center = startCenter; center <= maxWavelength; center += stepNm) {
     centers.push(Number(center.toFixed(3)));
   }
+  if (!centers.length || windowNm < 0) return [];
 
-  return centers
-    .map((centerWavelengthNm) => {
-      const samples = buildWindowAveragedSamples(rows, centerWavelengthNm, windowNm);
-      const fit = linearRegression(
-        samples.map((row) => ({
-          x: row.relative_length_mm,
-          y: row.transmission_db
-        }))
-      );
-      if (!fit) return null;
-      return {
-        wavelengthNm: centerWavelengthNm,
-        lossDbPerCm: fit.slope * 10,
-        interceptDb: fit.intercept,
-        mse: fit.mse,
-        sampleCount: fit.count
-      };
-    })
-    .filter(Boolean);
+  // Visit each raw point once, adding it only to the windows that contain it.
+  // Keep source row order so each window retains its original summation order.
+  const groupsByCenter = centers.map(() => new Map());
+  for (const row of rows) {
+    const wavelength = toNumber(row.wavelength_nm);
+    if (wavelength === null) continue;
+    let first = 0;
+    let end = centers.length;
+    while (first < end) {
+      const middle = (first + end) >>> 1;
+      if (wavelength - centers[middle] > windowNm) first = middle + 1;
+      else end = middle;
+    }
+    if (first === centers.length || centers[first] - wavelength > windowNm) continue;
+    const key = sampleGroupKey(row);
+    const loss = propagationLossValue(row);
+    for (let index = first; index < centers.length && centers[index] - wavelength <= windowNm; index += 1) {
+      addWindowRow(groupsByCenter[index], key, row, loss);
+    }
+  }
+
+  return centers.flatMap((wavelengthNm, index) => {
+    const samples = windowSamples(groupsByCenter[index]);
+    const fit = linearRegression(samples.map((row) => ({
+      x: row.relative_length_mm,
+      y: row.transmission_db
+    })));
+    if (!fit) return [];
+    return [{
+      wavelengthNm,
+      lossDbPerCm: fit.slope * 10,
+      interceptDb: fit.intercept,
+      mse: fit.mse,
+      sampleCount: fit.count
+    }];
+  });
 }
+
 function buildTransmissionSeries(rows) {
   const grouped = groupBy(
     rows.filter((row) => row.wavelength_nm !== null && transmissionValue(row) !== null),
@@ -165,7 +204,7 @@ function buildTransmissionSeries(rows) {
     .map(([waveguideId, items]) => ({
       waveguideId,
       lengthMm: toNumber(items[0].relative_length_mm),
-      points: [...items]
+      points: items
         .map((row) => ({ wavelengthNm: toNumber(row.wavelength_nm), transmissionDb: transmissionValue(row) }))
         .filter((point) => point.wavelengthNm !== null && point.transmissionDb !== null)
         .sort((a, b) => a.wavelengthNm - b.wavelengthNm)
@@ -223,7 +262,8 @@ export function createPropagationAnalyzer(normalizedRows, options = {}) {
   const targetWavelengthNm = toNumber(options.targetWavelengthNm) ?? 1550;
   const windowNm = toNumber(options.windowNm) ?? 5;
   const mseThreshold = toNumber(options.mseThreshold) ?? 0.5;
-  const spectralStepNm = toNumber(options.spectralStepNm) ?? 10;
+  const configuredStep = toNumber(options.spectralStepNm);
+  const spectralStepNm = configuredStep > 0 ? configuredStep : 10;
   const groups = groupBy(
     normalizedRows.filter(
       (row) => row.metric_family === "propagation" && row.relative_length_mm !== null && propagationLossValue(row) !== null
@@ -243,7 +283,9 @@ export function createPropagationAnalyzer(normalizedRows, options = {}) {
         && excludedWaveguideIds.every((id, index) => id === previous.excludedWaveguideIds[index])) {
         return previous;
       }
-      const fitRows = rows.filter((row) => !excludedWaveguideIds.includes(propagationWaveguideId(row)));
+      const fitRows = excludedWaveguideIds.length
+        ? rows.filter((row) => !excludedWaveguideIds.includes(propagationWaveguideId(row)))
+        : rows;
       const spectralSeries = buildIntervalSpectralSeries(fitRows, spectralStepNm, windowNm);
       const windowedSamples = buildWindowAveragedSamples(fitRows, targetWavelengthNm, windowNm);
       const fit = linearRegression(

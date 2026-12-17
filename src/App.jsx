@@ -133,7 +133,7 @@ const DEFAULT_WAVEGUIDE_COUNT = 6;
 const DEFAULT_WAVEGUIDE_START_MM = 0;
 const DEFAULT_WAVEGUIDE_INTERVAL_MM = 4;
 const UPLOAD_BATCH_SIZE = 8;
-const BUNDLED_ANALYSIS_BATCH_SIZE = 4;
+const DATASET_FETCH_CONCURRENCY = 8;
 const MAX_LOCAL_SNAPSHOT_ROWS = 150000;
 const MAX_LOCAL_SNAPSHOT_FILES = 120;
 const MAX_LOCAL_SNAPSHOT_ESTIMATED_BYTES = 4500000;
@@ -228,8 +228,8 @@ const DOC_LINKS = [
   { label: "Propagation ANOVA guide", path: "docs/PROPAGATION_ANOVA.md", href: `${REPO_DOC_BASE}docs/PROPAGATION_ANOVA.md` },
   { label: "Project README", path: "README.md", href: `${REPO_DOC_BASE}README.md` },
   { label: "Local Git and GitHub Workflow", path: "docs/LOCAL_GIT_GITHUB_WORKFLOW.md", href: `${REPO_DOC_BASE}docs/LOCAL_GIT_GITHUB_WORKFLOW.md` },
-  { label: "Feature Guide v0.10.0", path: "docs/releases/v0.10.0/FEATURES.md", href: `${REPO_DOC_BASE}docs/releases/v0.10.0/FEATURES.md` },
-  { label: "Change Log v0.10.0", path: "docs/releases/v0.10.0/CHANGELOG.md", href: `${REPO_DOC_BASE}docs/releases/v0.10.0/CHANGELOG.md` },
+  { label: "Feature Guide v0.10.1", path: "docs/releases/v0.10.1/FEATURES.md", href: `${REPO_DOC_BASE}docs/releases/v0.10.1/FEATURES.md` },
+  { label: "Change Log v0.10.1", path: "docs/releases/v0.10.1/CHANGELOG.md", href: `${REPO_DOC_BASE}docs/releases/v0.10.1/CHANGELOG.md` },
   { label: "Suggested Next Updates", path: "docs/suggested_update.md", href: `${REPO_DOC_BASE}docs/suggested_update.md` },
   { label: "Dataset Filename Standard", path: "docs/DATASET_FILENAME_STANDARD.md", href: `${REPO_DOC_BASE}docs/DATASET_FILENAME_STANDARD.md` }
 ];
@@ -504,17 +504,29 @@ async function readUploadedDatasetConfig(files, metadata = {}) {
   };
 }
 
-async function readItemsInBatches(items, reader, batchSize = BUNDLED_ANALYSIS_BATCH_SIZE, onProgress) {
-  const results = [];
-  for (let index = 0; index < items.length; index += batchSize) {
-    const batch = items.slice(index, index + batchSize);
-    const batchResults = await Promise.all(batch.map((item, batchIndex) => reader(item, index + batchIndex)));
-    batchResults.forEach((result) => {
-      results.push(result);
-    });
-    onProgress?.(Math.min(index + batch.length, items.length), items.length);
-    await new Promise((resolve) => window.setTimeout(resolve, 0));
+async function readDatasetFiles(items, reader, onProgress) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  let completed = 0;
+  let stopped = false;
+
+  async function readNext() {
+    while (!stopped && nextIndex < items.length) {
+      const index = nextIndex++;
+      try {
+        results[index] = await reader(items[index]);
+        if (stopped) return;
+        completed += 1;
+        onProgress?.(completed, items.length);
+      } catch (error) {
+        stopped = true;
+        throw error;
+      }
+    }
   }
+
+  const readers = Math.min(DATASET_FETCH_CONCURRENCY, items.length);
+  await Promise.all(Array.from({ length: readers }, readNext));
   return results;
 }
 
@@ -785,7 +797,7 @@ function buildWaveguideSettingsPatch(values = {}) {
 
 async function fetchDatasetAsset(definition, fileName, githubConfig) {
   if (!definition.mpwRemote) {
-    const bundled = await fetch(bundledAssetUrl(`${definition.folder}/${fileName}`), { cache: 'no-store' }).catch((error) => {
+    const bundled = await fetch(bundledAssetUrl(`${definition.folder}/${fileName}`), { cache: 'no-cache' }).catch((error) => {
       if (!githubConfig) throw error;
       return null;
     });
@@ -794,7 +806,7 @@ async function fetchDatasetAsset(definition, fileName, githubConfig) {
   if (!/^sample-data\/wst(?:-insertion|-heater|-electrical)?\//.test(definition.folder) || `${definition.folder}/${fileName}`.split('/').includes('..')) throw new Error('Invalid dataset asset path.');
   const config = definition.mpwRemote || githubConfig;
   const path = `public/${definition.folder}/${fileName}`.split('/').map(encodeURIComponent).join('/');
-  if (!config.token) return fetch(`https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${config.branch.split('/').map(encodeURIComponent).join('/')}/${path}`, { cache: 'no-store' });
+  if (!config.token) return fetch(`https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${config.branch.split('/').map(encodeURIComponent).join('/')}/${path}`, { cache: 'no-cache' });
   return fetch(`https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${path}?ref=${encodeURIComponent(config.branch)}`, {
     headers: { Accept: 'application/vnd.github.raw+json', ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}) }, cache: 'no-store'
   });
@@ -1141,6 +1153,12 @@ function WorkspaceProgressNotice({ activity }) {
       <div>
         <strong>{activity.title}</strong>
         <span>{activity.message}</span>
+        {activity.fileProgress != null && (
+          <div className="workspace-file-progress">
+            <progress aria-label="Measurement files loaded" value={activity.fileProgress} max={100} />
+            <span aria-hidden="true">{activity.fileProgress}%</span>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -3564,28 +3582,28 @@ export default function App() {
             .then((response) => (response.ok ? response.json() : null))
             .catch(() => null)
         : Promise.resolve(null);
-    const metadata = await metadataPromise;
     if (definition.storageFormat === "measurement-rows-v1") {
-      if (!metadata) throw new Error("Unable to load the measurement metadata.");
-      const chunks = await readItemsInBatches(fileNames, async (fileName) => {
+      const chunksPromise = readDatasetFiles(fileNames, async (fileName) => {
         if (!/^measurements-\d+\.json$/.test(fileName)) throw new Error("Invalid measurement file name.");
         const response = await fetchDatasetAsset(definition, fileName, githubConfig);
         if (!response.ok) throw new Error(`Unable to load ${fileName}.`);
         return response.json();
-      }, BUNDLED_ANALYSIS_BATCH_SIZE, onProgress);
+      }, onProgress);
+      const [metadata, chunks] = await Promise.all([metadataPromise, chunksPromise]);
+      if (!metadata) throw new Error("Unable to load the measurement metadata.");
       const bundle = restoreDeviceBundle(definition, metadata, chunks);
       bundle.sourceMeta = { ...buildDefaultSourceMeta(appSettings), ...bundle.sourceMeta };
       return bundle;
     }
     const configPromise = fetchBundledRouteConfig(definition, githubConfig);
-    const rowSets = await readItemsInBatches(
+    const rowSets = await readDatasetFiles(
       fileNames,
       async (fileName) => {
         const response = await fetchDatasetAsset(definition, fileName, githubConfig);
         if (!response.ok) {
           throw new Error(`Unable to fetch ${fileName}`);
         }
-        const text = await response.text();
+        const [text, metadata] = await Promise.all([response.text(), metadataPromise]);
         return readNamedTextRows(fileName, text, {
           launchPowerDbm: metadata?.launchPowerDbm ?? parsingMeta.launchPowerDbm ?? appSettings.launchPowerDbm,
           defaultMetricFamily: databaseMode ? (/heater/i.test(definition.measurementType) ? 'heater' : /insertion/i.test(definition.measurementType) ? 'insertion' : 'propagation') : parsingMeta.defaultMetricFamily ?? appSettings.defaultMetricFamily,
@@ -3593,10 +3611,9 @@ export default function App() {
           traceValueUnit: metadata?.traceFormat?.columns?.[1] === "optical_power_w" ? "watts" : parsingMeta.traceInputUnit || (databaseMode ? 'watts' : appSettings.traceInputUnit || 'watts')
         });
       },
-      BUNDLED_ANALYSIS_BATCH_SIZE,
       onProgress
     );
-    const routeConfig = await configPromise;
+    const [routeConfig, metadata] = await Promise.all([configPromise, metadataPromise]);
     const rows = rowSets.flat();
     if (databaseMode && /propagation/i.test(definition.measurementType) && !routeConfig) throw new Error('Published route lengths are required to calculate database chip results.');
     const fallbackSettings = buildWaveguideSettingsPatch(parsingMeta);
@@ -3649,7 +3666,8 @@ export default function App() {
     setLoadingBundledId(definition.id);
     setWorkspaceActivity({
       title: "Loading dataset...",
-      message: `${definition.label} is being downloaded and analysed.`
+      message: "Preparing measurement files…",
+      fileProgress: 0
     });
     await waitForNextPaint();
     try {
@@ -3662,7 +3680,19 @@ export default function App() {
         columnMap: inferredMap,
         projectName: nextProjectName,
         waferName: nextWaferName
-      } = await fetchBundledDatasetBundle(definition);
+      } = await fetchBundledDatasetBundle(definition, (completed, total) => {
+        setWorkspaceActivity({
+          title: "Loading dataset...",
+          message: `Loaded ${completed} of ${total} measurement files.`,
+          fileProgress: Math.floor((completed / total) * 100)
+        });
+      });
+      setWorkspaceActivity({
+        title: "Calculating results...",
+        message: "All measurement files loaded. Preparing the plots and analysis.",
+        fileProgress: 100
+      });
+      await waitForNextPaint();
       const savedReview = normalizeDatasetAnalyticsReview(metadata?.analyticsReview);
       const excludedChipLookup = Object.fromEntries(
         (savedReview.excludedChipIds || []).map((chipId) => [String(chipId), true])
@@ -3707,6 +3737,7 @@ export default function App() {
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Unknown error";
       setStatusMessage(`Bundled sample load failed: ${detail}`);
+      pushToast("Dataset load failed", detail, "danger");
       appendAudit("dataset", "Bundled dataset load failed", `Failed to load ${definition.label}: ${detail}`);
     } finally {
       setLoadingBundledId("");
@@ -4469,7 +4500,9 @@ export default function App() {
   function resetSettings() { const reset = hydrateSettings(DEFAULT_SETTINGS); setSettingsDraft(reset); setAppSettings(reset); appendAudit("settings", "Interface settings reset", "Restored the default theme, density, and motion preferences."); setStatusMessage("Interface settings were reset to the default values."); }
   function clearAuditLog() { setAuditLog([]); setStatusMessage("Audit log cleared from local browser storage."); }
 
-  const currentDatasetMeta = currentRows.length ? buildDatasetSnapshotMetadata({ projectName, waferName, selectedDate, rawRows: currentRows, sourceMeta, namingOverrides: datasetNamingDraft }) : null;
+  const currentDatasetMeta = useMemo(() => currentRows.length
+    ? buildDatasetSnapshotMetadata({ projectName, waferName, selectedDate, rawRows: currentRows, sourceMeta, namingOverrides: datasetNamingDraft })
+    : null, [currentRows, projectName, waferName, selectedDate, sourceMeta, datasetNamingDraft]);
   const currentDatasetRows = normalizeStoredDatasets(savedDatasets).map((dataset) => ({
     ...dataset,
     display: dataset.display || buildDatasetSnapshotMetadata(dataset),

@@ -48,15 +48,11 @@ Live deployment:
 - Keep the project easy to maintain locally and on GitHub
 - Standardize measurement file naming for long-term dataset reuse
 
-## Proposed release v0.10.0
+## Proposed release v0.10.1
 
-Prepared 17 December 2026 for review.
+Datasets load faster through concurrent file requests and a faster propagation spectrum calculation. A live progress bar shows measurement files loaded, followed by a separate calculation status. The app continues to calculate results from the raw measurements.
 
-Open **Library → Dataset Snapshots (Advanced)** to browse, save and publish propagation loss, insertion loss, heater efficiency and electrical I–V measurements. The page shows the destination before publishing. The original Dataset Snapshots page still lists all analyses together.
-
-Dataset loads now restore the saved wafer layout. Older MPW47_DT runs use MPW47_DT_Wafer_v1 when no template was recorded. Other runs default to StandardWaferMPW_v1.
-
-See the [feature guide](docs/releases/v0.10.0/FEATURES.md), [changelog](docs/releases/v0.10.0/CHANGELOG.md), [release checklist](docs/releases/v0.10.0/RELEASE_CHECKLIST.md) and [version history](docs/PROJECT_VERSION_HISTORY.md). The app version is independent of database revisions.
+See the [feature guide](docs/releases/v0.10.1/FEATURES.md), [changelog](docs/releases/v0.10.1/CHANGELOG.md), [release checklist](docs/releases/v0.10.1/RELEASE_CHECKLIST.md) and [version history](docs/PROJECT_VERSION_HISTORY.md). For advanced snapshots and wafer layouts, see the [v0.10.0 feature guide](docs/releases/v0.10.0/FEATURES.md).
 
 ## Tech Stack
 
@@ -168,9 +164,9 @@ On push to `main`, GitHub Actions:
 - [Local Git and GitHub Workflow](docs/LOCAL_GIT_GITHUB_WORKFLOW.md)
 - [Versioning and Documentation Guide](docs/VERSIONING_AND_DOCUMENTATION.md)
 - [Dataset and Filename Standard](docs/DATASET_FILENAME_STANDARD.md)
-- [Release Features: v0.10.0](docs/releases/v0.10.0/FEATURES.md)
-- [Release Changelog: v0.10.0](docs/releases/v0.10.0/CHANGELOG.md)
-- [Release Checklist: v0.10.0](docs/releases/v0.10.0/RELEASE_CHECKLIST.md)
+- [Release Features: v0.10.1](docs/releases/v0.10.1/FEATURES.md)
+- [Release Changelog: v0.10.1](docs/releases/v0.10.1/CHANGELOG.md)
+- [Release Checklist: v0.10.1](docs/releases/v0.10.1/RELEASE_CHECKLIST.md)
 - [Release Features: v0.7.0](docs/releases/v0.7.0/FEATURES.md)
 - [Release Changelog: v0.7.0](docs/releases/v0.7.0/CHANGELOG.md)
 - [Release Checklist: v0.7.0](docs/releases/v0.7.0/RELEASE_CHECKLIST.md)
